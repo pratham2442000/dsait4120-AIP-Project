@@ -4,7 +4,7 @@ from PIL import Image, ImageTk, ImageOps
 
 
 #add stuff here, current if only accepts one image at a time
-processing_options = ["Style Transfer", "Grayscale", "Depth Map Based Style Transfer"]
+processing_options = ["Style Transfer", "Grayscale", "Depth Map Based Style Transfer", "Text-Prompt Based Style Tranfer"]
 
 
 
@@ -29,15 +29,38 @@ class App(tk.Tk):
         self.status_label = tk.Label(self, text="", fg="green")
         self.status_label.pack(pady=10)
 
+        # Text prompt input (usually hidden)
+        self.text_prompt_label = ttk.Label(self, text="Enter your text style prompt:")
+        self.text_prompt_label.pack(pady=5)
+        self.text_prompt_entry=ttk.Entry(self)
+        self.text_prompt_entry.pack(pady=5)
+        self.text_prompt_label.pack_forget()
+        self.text_prompt_entry.pack_forget()
+
     def option_printer(self, value):
         if value == "Style Transfer":
             self.output_label['text'] = "Please select Image and Style Image in the order"
+            self.hide_text_prompt()
         elif value == "Depth Map Based Style Transfer":
             self.output_label['text'] = "Please select Image, Depth Map and Style Image in the order"
+            self.hide_text_prompt()
+        elif value == "Text-Prompt Based Style Tranfer":
+            self.output_label['text'] = "Please select type your style prompt and select an input image in that order"
+            self.show_text_prompt()
         elif value == "Grayscale":
             self.output_label['text'] = "Please select Image"
+            self.hide_text_prompt()
         else:
             self.output_label['text'] = "No option selected"
+            self.hide_text_prompt()
+
+    def hide_text_prompt(self):
+        self.text_prompt_label.pack_forget()
+        self.text_prompt_entry.pack_forget()
+
+    def show_text_prompt(self):
+        self.text_prompt_label.pack(pady=5)
+        self.text_prompt_entry.pack(pady=5)
 
     def process_image_factory(self, process_type):
         def style_process_image(file_path):
@@ -53,6 +76,11 @@ class App(tk.Tk):
                     depth_map = Image.open(file_path[1])
                     style_img = Image.open(file_path[2])
                     #TODO apply depth map based style transfer
+                    processed_img = img
+                elif process_type == "Text-Prompt Based Style Tranfer":
+                    text_prompt = self.text_prompt_entry.get()
+                    print(text_prompt)
+                    #TODO apply text prompt based style transfer
                     processed_img = img
                 elif process_type == "Grayscale":
                     processed_img = ImageOps.grayscale(img)
