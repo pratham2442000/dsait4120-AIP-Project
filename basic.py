@@ -68,8 +68,9 @@ class App(tk.Tk):
         return style_process_image
 
     def open_file_dialog(self):
-        file_path = filedialog.askopenfilenames(filetypes=[("Image Files", "*.png;*.jpg;*.jpeg;*.bmp")])
-
+        file_path = filedialog.askopenfilenames(defaultextension=".png",
+                                                 filetypes=[("PNG files", "*.png"), ("JPEG files", "*.jpg"),
+                                                            ("All files", "*.*")])
         if len(file_path) >= 1:
             self.status_label.config(text=f"Files selected: {file_path}")
             process_type = self.processing_var.get()
