@@ -7,15 +7,6 @@ import matplotlib.pyplot as plt
 import os
 from PIL import Image
 
-# Choose what feature maps to extract for the content and style loss
-# We use the ones as mentioned in Gatys et al. 2016
-image_layers = ['conv1_1', 'conv2_1', 'conv3_1', 'conv4_1', 'conv4_2', 'conv5_1']
-
-# Multi-Level Feature Fusion layers as mentioned by Huang, Zhang and Gao (2019)
-mlff_layers = ['relu5_1', 'relu4_1', 'relu3_1']
-
-device = 'cpu'
-
 def image_loader(path, img_width=128, img_height=128, device='cpu'):
     img = Image.open(path)
     img = transforms.Resize((img_width, img_height))(img)
@@ -52,8 +43,16 @@ class Vgg19(torch.nn.Module):
             'conv4_1', 'conv4_2', 'conv4_3', 'conv4_4',
             'conv5_1', 'conv5_2', 'conv5_3', 'conv5_4',
         ]
+        self.relu_names = [
+            'relu1_1', 'relu1_2',
+            'relu2_1', 'relu2_2',
+            'relu3_1', 'relu3_2', 'relu3_3', 'relu3_4',
+            'relu4_1', 'relu4_2', 'relu4_3', 'relu4_4',
+            'relu5_1', 'relu5_2', 'relu5_3', 'relu5_4',
+        ]
 
         i = 0
+        i_relu = 0
         model = torch.nn.Sequential()
         for layer in vgg.children():
             new_slice = False
@@ -67,8 +66,14 @@ class Vgg19(torch.nn.Module):
                     self._remaining_layers.remove(name)
 
             elif isinstance(layer, nn.ReLU):
-                name = 'relu{}'.format(i)
+                name = self.relu_names[i]
                 layer = nn.ReLU(inplace=False)
+                i_relu += 1
+
+                if name in image_layers:
+                    new_slice = True
+                    self.layer_names.append(name)
+                    self._remaining_layers.remove(name)
 
             elif isinstance(layer, nn.MaxPool2d):
                 name = 'pool{}'.format(i)
@@ -96,18 +101,3 @@ class Vgg19(torch.nn.Module):
 
         out = dict(zip(self.layer_names, outs))
         return out
-
-
-content_img_name = 'woman.jpg'
-style_img_name = 'starry_night.jpg'
-
-# Paths
-out_folder = 'outputs'
-style_img_path = os.path.join('data/style_imgs', style_img_name)
-content_img_path = os.path.join('data/content_imgs', content_img_name)
-os.makedirs(out_folder, exist_ok=True)
-
-# Load style and content images as tensors
-# The shape of the images will be: [B, C, W, H]
-style_img = image_loader(style_img_path, device=device, img_width=162, img_height=128)
-content_img = image_loader(content_img_path, device=device, img_width=128, img_height=128)
