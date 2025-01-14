@@ -18,13 +18,23 @@ os.makedirs(out_folder, exist_ok=True)
 
 # Load style and content images as tensors
 # The shape of the images will be: [B, C, W, H]
-style_img = image_loader(style_img_path, device=device, img_width=162, img_height=128)
+style_imgs = [image_loader(style_img_path, device=device, img_width=162, img_height=128)]
 content_img = image_loader(content_img_path, device=device, img_width=128, img_height=128)
 
-model = Vgg19(mlff_layers, device)
+encoder = Vgg19(mlff_layers, device)
 
 # Retrieve feature maps for content and style image
 # We do not need to calculate gradients for these feature maps
 with torch.no_grad():
-    style_features = model(style_img)
-    content_features = model(content_img)
+    # Encode the content and the style features
+    style_features = [encoder(img) for img in style_imgs]
+    content_features = encoder(content_img)
+
+# Run the content and the style features through the Multi-Scale Feature Fusion module
+multi_lvl_fusion = MultiLevelFeatureFusion()
+
+# Get fused content features
+fused_content_feats = multi_lvl_fusion.get_fused_output(content_features)
+
+# # The fused style features will be further preprocessed
+# fused_style_feats = [multi_lvl_fusion.get_fused_output(feats) for feats in style_features]
