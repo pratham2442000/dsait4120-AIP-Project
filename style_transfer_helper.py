@@ -103,38 +103,23 @@ class Vgg19(torch.nn.Module):
         out = dict(zip(self.layer_names, outs))
         return out
 
-    def decoder(self):
+    def decoder(self, channels):
         # Decoder taken from Huang, Zhang and Gao (2019)
-        nn.Sequential(
+        return nn.Sequential(
             nn.ReflectionPad2d((1, 1, 1, 1)),
-            nn.Conv2d(512, 256, (3, 3)),
+            nn.Conv2d(channels, channels // 2, (3, 3)),
             nn.ReLU(),
-            nn.Upsample(scale_factor=2, mode='nearest'),
+            # nn.ReflectionPad2d((1, 1, 1, 1)),
+            # nn.Conv2d(channels // 2, channels // 2, (3, 3)),
+            # nn.ReLU(),
             nn.ReflectionPad2d((1, 1, 1, 1)),
-            nn.Conv2d(256, 256, (3, 3)),
-            nn.ReLU(),
-            nn.ReflectionPad2d((1, 1, 1, 1)),
-            nn.Conv2d(256, 256, (3, 3)),
-            nn.ReLU(),
-            nn.ReflectionPad2d((1, 1, 1, 1)),
-            nn.Conv2d(256, 256, (3, 3)),
+            nn.Conv2d(channels // 2, channels // 4, (3, 3)),
             nn.ReLU(),
             nn.ReflectionPad2d((1, 1, 1, 1)),
-            nn.Conv2d(256, 128, (3, 3)),
-            nn.ReLU(),
-            nn.Upsample(scale_factor=2, mode='nearest'),
-            nn.ReflectionPad2d((1, 1, 1, 1)),
-            nn.Conv2d(128, 128, (3, 3)),
+            nn.Conv2d(channels // 4, channels // 8, (3, 3)),
             nn.ReLU(),
             nn.ReflectionPad2d((1, 1, 1, 1)),
-            nn.Conv2d(128, 64, (3, 3)),
-            nn.ReLU(),
-            nn.Upsample(scale_factor=2, mode='nearest'),
-            nn.ReflectionPad2d((1, 1, 1, 1)),
-            nn.Conv2d(64, 64, (3, 3)),
-            nn.ReLU(),
-            nn.ReflectionPad2d((1, 1, 1, 1)),
-            nn.Conv2d(64, 3, (3, 3)),
+            nn.Conv2d(channels // 8, 3, (3, 3)),
         )
 
 class MultiLevelFeatureFusion():
@@ -150,7 +135,7 @@ class MultiLevelFeatureFusion():
         # Input layers as highlighted in Huang, Zhang and Gao (2019)
         self.layers_to_fuse = ['relu5_1', 'relu4_1', 'relu3_1']
 
-    def channel_wise_attention(self, x, channels, reduction_ratio=4):
+    def channel_wise_attention(self, x, channels, reduction_ratio=2):
         pooled = nn.AdaptiveAvgPool2d(1)(x)
         pooled = pooled.view(pooled.size(0), -1)
 
@@ -172,7 +157,7 @@ class MultiLevelFeatureFusion():
 
         # Apply a 1 x 1 convolution to the extracted features from all layers
         for layer in self.layers_to_fuse:
-            conv_1x1 = nn.Conv2d(in_channels=input_feature_dict[layer].shape[1], out_channels=32, kernel_size=1)
+            conv_1x1 = nn.Conv2d(in_channels=input_feature_dict[layer].shape[1], out_channels=70, kernel_size=1)
 
             feats_per_layer[layer] = conv_1x1(input_feature_dict[layer])
 
