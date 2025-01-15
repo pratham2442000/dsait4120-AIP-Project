@@ -1,5 +1,6 @@
 import os
-from style_transfer_helper import *
+from style_mixing_helper import *
+from MultiLevelFeatureFusion import *
 
 # Choose what feature maps to extract for the content and style loss
 # We use the Multi-Level Feature Fusion layers as mentioned by Huang, Zhang and Gao (2019) to encode the image features
