@@ -1,0 +1,156 @@
+import tkinter as tk
+from tkinter import filedialog, Toplevel, ttk
+from PIL import Image, ImageTk, ImageOps
+import torch
+from text.FastTextTransfer import FastTextStyleTransfer
+
+#add stuff here, current if only accepts one image at a time
+processing_options = ["Style Transfer", "Grayscale", "Depth Map Based Style Transfer", "Text-Prompt Based Style Tranfer"]
+
+device = 'cuda' if torch.cuda.is_available() else 'cpu'
+
+text_transfer_model = FastTextStyleTransfer(device)
+
+class App(tk.Tk):
+    def __init__(self):
+        tk.Tk.__init__(self)
+        self.title("Image Processor")
+        self.geometry("400x400")
+        self.create_widgets()
+
+    def create_widgets(self):
+        self.open_button = tk.Button(self, text="Open Image", command=self.open_file_dialog)
+        self.open_button.pack(pady=10)
+
+        paddings = {'padx': 5, 'pady': 5}
+        self.processing_var = tk.StringVar(value="Style Transfer")
+        self.processing_menu = tk.OptionMenu(self, self.processing_var, *processing_options, command=self.option_printer)
+        self.processing_menu.pack(pady=10)
+        self.output_label = ttk.Label(self, foreground='red')
+        self.output_label.pack(pady=10)
+
+        self.status_label = tk.Label(self, text="", fg="green")
+        self.status_label.pack(pady=10)
+
+        # Text prompt input (usually hidden)
+        self.text_prompt_label = ttk.Label(self, text="Enter your text style prompt:")
+        self.text_prompt_label.pack(pady=5)
+        self.text_prompt_entry=ttk.Entry(self)
+        self.text_prompt_entry.insert(0, "charcoal drawing")
+        self.text_prompt_entry.pack(pady=5)
+        self.text_prompt_label.pack_forget()
+        self.text_prompt_entry.pack_forget()
+
+    def option_printer(self, value):
+        if value == "Style Transfer":
+            self.output_label['text'] = "Please select Image and Style Image in the order"
+            self.hide_text_prompt()
+        elif value == "Depth Map Based Style Transfer":
+            self.output_label['text'] = "Please select Image, Depth Map and Style Image in the order"
+            self.hide_text_prompt()
+        elif value == "Text-Prompt Based Style Tranfer":
+            self.output_label['text'] = "Please select type your style prompt and select an input image in that order"
+            self.show_text_prompt()
+        elif value == "Grayscale":
+            self.output_label['text'] = "Please select Image"
+            self.hide_text_prompt()
+        else:
+            self.output_label['text'] = "No option selected"
+            self.hide_text_prompt()
+
+    def hide_text_prompt(self):
+        self.text_prompt_label.pack_forget()
+        self.text_prompt_entry.pack_forget()
+
+    def show_text_prompt(self):
+        self.text_prompt_label.pack(pady=5)
+        self.text_prompt_entry.pack(pady=5)
+
+    def process_image_factory(self, process_type):
+        def style_process_image(file_path):
+            try:
+                # Open the image
+                img = Image.open(file_path[0])
+                # Apply selected processing
+                if process_type == "Style Transfer":
+                    style_img = Image.open(file_path[1])
+                    #TODO apply style transfer
+                    processed_img = img
+                elif process_type == "Depth Map Based Style Transfer":
+                    depth_map = Image.open(file_path[1])
+                    style_img = Image.open(file_path[2])
+                    #TODO apply depth map based style transfer
+                    processed_img = img
+                elif process_type == "Text-Prompt Based Style Tranfer":
+                    text_prompt = self.text_prompt_entry.get()
+                    print(text_prompt)
+                    #TODO apply text prompt based style transfer
+                    processed_img = text_transfer_model.perform_transfer(img, text_prompt)
+                elif process_type == "Grayscale":
+                    processed_img = ImageOps.grayscale(img)
+                else:
+                    processed_img = img
+
+                # Show the processed image in a new window
+                self.show_image_in_new_window(processed_img, process_type)
+            except Exception as e:
+                if isinstance(e, IndexError):
+                    self.status_label.config(text="Please select the required files for processing")
+                self.status_label.config(text=f"Error processing image: {e}")
+        return style_process_image
+
+    def open_file_dialog(self):
+        file_path = filedialog.askopenfilenames(filetypes=[("Image Files", "*.png;*.jpg;*.jpeg;*.bmp")])
+
+        if len(file_path) >= 1:
+            self.status_label.config(text=f"Files selected: {file_path}")
+            process_type = self.processing_var.get()
+            self.process_image_factory(process_type)(file_path)
+
+    def show_image_in_new_window(self, image, title):
+        def save_image():
+            save_path = filedialog.asksaveasfilename(defaultextension=".png",
+                                                     filetypes=[("PNG files", "*.png"), ("JPEG files", "*.jpg"),
+                                                                ("All files", "*.*")])
+            if save_path:
+                image.save(save_path)
+                self.status_label.config(text=f"Image saved at: {save_path}")
+
+        # Resize the image to fit within the window
+        view_image = self.resize_image(image, 400, 400)
+
+
+        new_window = Toplevel(self)
+        new_window.title(f"Processed Image - {title}")
+        new_window.geometry("400x400")
+
+        img_tk = ImageTk.PhotoImage(view_image)
+        img_label = tk.Label(new_window, image=img_tk)
+        img_label.image = img_tk  # Keep a reference to avoid garbage collection
+        img_label.pack()
+
+        save_button = tk.Button(new_window, text="Save Image", command=save_image)
+        save_button.pack(pady=10)
+
+    def resize_image(self, image, max_width, max_height):
+        # Get the current size of the image
+        width, height = image.size
+
+        # Calculate the scaling factor to fit the image within the max width and height
+        scaling_factor = min(max_width / width, max_height / height)
+
+        # If the image is smaller than the max size, no need to resize
+        if scaling_factor > 1:
+            return image
+
+        # Calculate the new dimensions while maintaining the aspect ratio
+        new_width = int(width * scaling_factor)
+        new_height = int(height * scaling_factor)
+
+        # Resize the image
+        resized_image = image.resize((new_width, new_height))
+        return resized_image
+
+if __name__ == "__main__":
+    app = App()
+    app.mainloop()
