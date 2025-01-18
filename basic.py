@@ -1,12 +1,15 @@
 import tkinter as tk
 from tkinter import filedialog, Toplevel, ttk
 from PIL import Image, ImageTk, ImageOps
-
+import torch
+from text.FastTextTransfer import FastTextStyleTransfer
 
 #add stuff here, current if only accepts one image at a time
 processing_options = ["Style Transfer", "Grayscale", "Depth Map Based Style Transfer", "Text-Prompt Based Style Tranfer"]
 
+device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
+text_transfer_model = FastTextStyleTransfer(device)
 
 class App(tk.Tk):
     def __init__(self):
@@ -33,6 +36,7 @@ class App(tk.Tk):
         self.text_prompt_label = ttk.Label(self, text="Enter your text style prompt:")
         self.text_prompt_label.pack(pady=5)
         self.text_prompt_entry=ttk.Entry(self)
+        self.text_prompt_entry.insert(0, "charcoal drawing")
         self.text_prompt_entry.pack(pady=5)
         self.text_prompt_label.pack_forget()
         self.text_prompt_entry.pack_forget()
@@ -81,7 +85,7 @@ class App(tk.Tk):
                     text_prompt = self.text_prompt_entry.get()
                     print(text_prompt)
                     #TODO apply text prompt based style transfer
-                    processed_img = img
+                    processed_img = text_transfer_model.perform_transfer(img, text_prompt)
                 elif process_type == "Grayscale":
                     processed_img = ImageOps.grayscale(img)
                 else:
