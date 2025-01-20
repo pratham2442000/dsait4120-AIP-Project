@@ -19,7 +19,7 @@ content_img_path = os.path.join('data/content_imgs', content_img_name)
 os.makedirs(out_folder, exist_ok=True)
 
 # Seed everything to avoid various results
-seed_everything(104)
+seed_everything(101)
 
 # Load style and content images as tensors
 # The shape of the images will be: [B, C, W, H]
@@ -51,7 +51,7 @@ fused_style_feats = []
 for feat in style_features:
     fused_style_feats.append(multi_lvl_fusion.get_fused_output(feat))
 
-# Apply patch attention per style
-patch_attention_module = PatchAttention()
-
-f_s_fused, con_f_coresp = patch_attention_module.get_patch_attention_output(content_features, style_features, fused_style_feats)
+# # Apply patch attention per style
+# patch_attention_module = PatchAttention()
+#
+# f_s_fused, con_f_coresp = patch_attention_module.get_patch_attention_output(content_features, style_features, fused_style_feats)

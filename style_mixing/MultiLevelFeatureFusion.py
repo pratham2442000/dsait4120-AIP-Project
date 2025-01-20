@@ -79,9 +79,7 @@ class MultiLevelFeatureFusion():
 
         # Apply a 3x3 convolution to the fused feats
         fused_feats = feat_layer_concat * feat_layer_processed
-        print(fused_feats.shape)
         fused_feats = self.pad_and_convolve(fused_feats, 3, fused_feats.shape[1], 70)
-        print(fused_feats.shape)
 
         # Element-wise multiplication of the processed features with the original features
         return fused_feats

@@ -17,7 +17,7 @@ class PatchAttention():
         self.unfolding_kernel_size = unfolding_kernel_size
 
     def get_conv_1x1(self, input, in_channels):
-        conv_1x1 = nn.Conv2d(in_channels=in_channels, out_channels=70, kernel_size=1)
+        conv_1x1 = nn.Conv2d(in_channels=in_channels, out_channels=70, kernel_size=1, padding=0)
 
         return conv_1x1(input)
 
