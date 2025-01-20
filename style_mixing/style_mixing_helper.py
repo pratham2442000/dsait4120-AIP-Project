@@ -1,3 +1,4 @@
+import numpy as np
 import torch
 import torch.nn as nn
 import torchvision.models as models
@@ -27,6 +28,21 @@ def save_image(tensor, title=None, out_folder=None):
     plt.savefig(fig_path, bbox_inches='tight')
 
     plt.close()
+
+def channel_wise_normalization(img):
+    """
+    Channel-wise normalization. Takes a tensor of shape [B, C, H, W] containing image features and
+    normalizes it per channel.
+    """
+
+    mean = img.mean(dim=1, keepdim=True)
+    std = img.std(dim=1, keepdim=True)
+
+    return (img - mean) / std
+
+def seed_everything(seed):
+    np.random.seed(seed)
+    torch.manual_seed(seed)
 
 class Vgg19(torch.nn.Module):
     def __init__(self, image_layers, device):
