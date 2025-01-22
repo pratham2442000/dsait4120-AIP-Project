@@ -9,7 +9,7 @@ mlff_layers = ['relu5_1', 'relu4_1', 'relu3_1']
 
 device = 'cpu'
 
-content_img_name = 'woman.jpg'
+content_img_name = 'dog.jpeg'
 style_img_name = 'starry_night.jpg'
 
 # Paths
@@ -41,6 +41,9 @@ multi_lvl_fusion = MultiLevelFeatureFusion()
 # Get fused content features
 fused_content_feats = multi_lvl_fusion.get_fused_output(content_features)
 
+print(content_img.shape)
+print(content_features['relu4_1'].shape)
+
 # Small test to check if output of content features preprocessing is fine
 decoded_content = encoder_decoder.decoder(fused_content_feats.shape[1])(fused_content_feats)
 
@@ -49,9 +52,12 @@ save_image(decoded_content, 'decoded_content', out_folder)
 # The fused style features will be further preprocessed
 fused_style_feats = []
 for feat in style_features:
-    fused_style_feats.append(multi_lvl_fusion.get_fused_output(feat))
+    # Bring all style image features to the same size as the content image by interpolation
+    fused_style = multi_lvl_fusion.get_fused_output(feat)
+    fused_style_upsampled = F.interpolate(fused_style, size=(fused_content_feats.shape[2], fused_content_feats.shape[3]))
+    fused_style_feats.append(fused_style_upsampled)
 
-# # Apply patch attention per style
-# patch_attention_module = PatchAttention()
-#
-# f_s_fused, con_f_coresp = patch_attention_module.get_patch_attention_output(content_features, style_features, fused_style_feats)
+# Apply patch attention per style
+patch_attention_module = PatchAttention()
+
+f_s_fused, con_f_coresp = patch_attention_module.get_patch_attention_output(content_features, style_features, fused_style_feats)

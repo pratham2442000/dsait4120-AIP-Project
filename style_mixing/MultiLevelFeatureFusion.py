@@ -77,9 +77,9 @@ class MultiLevelFeatureFusion():
         feat_layer_processed = self.channel_wise_attention(feat_layer_concat, channels=feat_layer_concat.shape[1])
         feat_layer_processed = feat_layer_processed.view(feat_layer_processed.shape[0], feat_layer_processed.shape[1], 1, 1)
 
-        # Apply a 3x3 convolution to the fused feats
+        # Element-wise multiplication of the processed features with the original features
         fused_feats = feat_layer_concat * feat_layer_processed
+        # Apply a 3x3 convolution to the fused feats
         fused_feats = self.pad_and_convolve(fused_feats, 3, fused_feats.shape[1], 70)
 
-        # Element-wise multiplication of the processed features with the original features
         return fused_feats
