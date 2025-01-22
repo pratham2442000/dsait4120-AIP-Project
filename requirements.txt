@@ -8,3 +8,5 @@ matplotlib
 tqdm
 openai-clip
 Pillow
+groundingdino-py
+segment_anything

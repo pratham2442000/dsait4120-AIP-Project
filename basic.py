@@ -3,13 +3,15 @@ from tkinter import filedialog, Toplevel, ttk
 from PIL import Image, ImageTk, ImageOps
 import torch
 from text.FastTextTransfer import FastTextStyleTransfer
+from text.TextMaskExtractor import TextMaskExtractor
 
 #add stuff here, current if only accepts one image at a time
-processing_options = ["Style Transfer", "Grayscale", "Depth Map Based Style Transfer", "Text-Prompt Based Style Tranfer"]
+processing_options = ["Style Transfer", "Grayscale", "Depth Map Based Style Transfer", "Text-Prompt Based Style Tranfer", "Text-Prompt Based Location Masking"]
 
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
 text_transfer_model = FastTextStyleTransfer(device)
+mask_extractor = TextMaskExtractor(device)
 
 class App(tk.Tk):
     def __init__(self):
@@ -51,6 +53,9 @@ class App(tk.Tk):
         elif value == "Text-Prompt Based Style Tranfer":
             self.output_label['text'] = "Please select type your style prompt and select an input image in that order"
             self.show_text_prompt()
+        elif value == "Text-Prompt Based Location Masking":
+            self.output_label['text'] = "Please select type your desired object to mask as a prompt and select an input image in that order"
+            self.show_text_prompt()
         elif value == "Grayscale":
             self.output_label['text'] = "Please select Image"
             self.hide_text_prompt()
@@ -83,9 +88,15 @@ class App(tk.Tk):
                     processed_img = img
                 elif process_type == "Text-Prompt Based Style Tranfer":
                     text_prompt = self.text_prompt_entry.get()
-                    print(text_prompt)
+                    print(f"Performing Text-Prompt Based Style Transfer using text prompt: {text_prompt}")
                     #TODO apply text prompt based style transfer
                     processed_img = text_transfer_model.perform_transfer(img, text_prompt)
+                elif process_type == "Text-Prompt Based Location Masking":
+                    text_prompt = self.text_prompt_entry.get()
+                    print(f"Performing Text-Prompt Based Location Masking using text prompt: {text_prompt}")
+                    #TODO apply text prompt based style transfer
+                    mask = mask_extractor.perform_mask_extraction(file_path[0], text_prompt)
+                    processed_img = Image.fromarray(mask)
                 elif process_type == "Grayscale":
                     processed_img = ImageOps.grayscale(img)
                 else:

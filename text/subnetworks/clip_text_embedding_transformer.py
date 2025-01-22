@@ -3,6 +3,11 @@ import torch.nn as nn
 
 class ClipTextEmbeddingTransformer(nn.Module):
     def __init__(self):
+        """
+        Create a ClipTextEmbeddingTransformer object
+
+        Inpired by: https://doi.org/10.48550/arXiv.2210.03461
+        """
         super(ClipTextEmbeddingTransformer, self).__init__()
 
         self.model = nn.Sequential(
