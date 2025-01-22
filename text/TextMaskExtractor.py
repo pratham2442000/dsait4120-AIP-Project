@@ -1,8 +1,7 @@
 import numpy as np
 import torch
-import matplotlib.pyplot as plt
 import cv2
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
 from text.subnetworks.groundingdino_text_object_detector import GroundingDINOTextObjectDetector
 from text.subnetworks.segment_anything_object_segmenter import SegmentAnythingObjectSegmenter

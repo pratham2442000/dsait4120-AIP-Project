@@ -13,6 +13,6 @@ $ conda create -n 4120 python=3.8
 # If you want GPU enabled:
 $ pip install torch==1.13.1+cu116 torchvision==0.14.1+cu116 torchaudio==0.13.1 --extra-index-url https://download.pytorch.org/whl/cu116 (FAST)
 # If you are okay with potentially no GPU:
-$ conda install pytorch==1.13.1 torchvision==0.14.1 torchaudio==0.13.1 cudatoolkit=11.0 -c pytorch
+$ conda install pytorch==1.13.1 torchvision==0.14.1 torchaudio==0.13.1 cudatoolkit=11.6 -c pytorch
 $ pip install -r requirements.txt
 ```
