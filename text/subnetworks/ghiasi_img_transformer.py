@@ -105,6 +105,11 @@ class ResidualBlock(nn.Module):
 
 class GhiasiImgTransformer(nn.Module):
     def __init__(self):
+        """
+        Create a GhiasiImgTransformer object
+
+        Inpired by: https://doi.org/10.48550/arXiv.1705.06830
+        """
         super(GhiasiImgTransformer,self).__init__()
         self.layers = nn.ModuleList([
             ConvInRelu(3,32,9,stride=1),
