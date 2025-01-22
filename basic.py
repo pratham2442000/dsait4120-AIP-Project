@@ -1,12 +1,19 @@
 import tkinter as tk
 from tkinter import filedialog, Toplevel, ttk
 from PIL import Image, ImageTk, ImageOps
-
+import torch
+import numpy as np
+from text.FastTextTransfer import FastTextStyleTransfer
+from text.TextMaskExtractor import TextMaskExtractor
+from segmentation_style_transfer import segmentation_style_transfer
 
 #add stuff here, current if only accepts one image at a time
-processing_options = ["Style Transfer", "Grayscale", "Depth Map Based Style Transfer", "Text-Prompt Based Style Tranfer"]
+processing_options = ["Style Transfer", "Grayscale", "Depth Map Based Style Transfer", "Text-Prompt Based Style Tranfer", "Text-Prompt Based Location Masking", "Text-Based Masked Style Transfer"]
 
+device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
+text_transfer_model = FastTextStyleTransfer(device)
+mask_extractor = TextMaskExtractor(device)
 
 class App(tk.Tk):
     def __init__(self):
@@ -29,38 +36,82 @@ class App(tk.Tk):
         self.status_label = tk.Label(self, text="", fg="green")
         self.status_label.pack(pady=10)
 
-        # Text prompt input (usually hidden)
-        self.text_prompt_label = ttk.Label(self, text="Enter your text style prompt:")
-        self.text_prompt_label.pack(pady=5)
-        self.text_prompt_entry=ttk.Entry(self)
-        self.text_prompt_entry.pack(pady=5)
-        self.text_prompt_label.pack_forget()
-        self.text_prompt_entry.pack_forget()
+        # Style text prompt input (usually hidden)
+        self.style_text_prompt_label = ttk.Label(self, text="Enter your text style prompt:")
+        self.style_text_prompt_label.pack(pady=5)
+        self.style_text_prompt_entry=ttk.Entry(self)
+        self.style_text_prompt_entry.insert(0, "charcoal drawing")
+        self.style_text_prompt_entry.pack(pady=5)
+        self.style_text_prompt_label.pack_forget()
+        self.style_text_prompt_entry.pack_forget()
+
+        # Mask text prompt input (usually hidden)
+        self.mask_text_prompt_label = ttk.Label(self, text="Enter your text mask prompt:")
+        self.mask_text_prompt_label.pack(pady=5)
+        self.mask_text_prompt_entry=ttk.Entry(self)
+        self.mask_text_prompt_entry.insert(0, "boat")
+        self.mask_text_prompt_entry.pack(pady=5)
+        self.mask_text_prompt_label.pack_forget()
+        self.mask_text_prompt_entry.pack_forget()
+
+        # Edge smoothing checkbox (usually hidden)
+        self.edge_smoothing_var = tk.BooleanVar(value=False)
+        self.edge_smoothing_checkbox = tk.Checkbutton(self, text="Enable Edge Smoothing", variable=self.edge_smoothing_var)
+        self.edge_smoothing_checkbox.pack(pady=5)
+        self.edge_smoothing_checkbox.pack_forget()  # Hide initially
 
     def option_printer(self, value):
         if value == "Style Transfer":
             self.output_label['text'] = "Please select Image and Style Image in the order"
-            self.hide_text_prompt()
+            self.hide_style_text_prompt()
+            self.hide_mask_style_prompt()
+            self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
         elif value == "Depth Map Based Style Transfer":
             self.output_label['text'] = "Please select Image, Depth Map and Style Image in the order"
-            self.hide_text_prompt()
+            self.hide_style_text_prompt()
+            self.hide_mask_text_prompt()
+            self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
         elif value == "Text-Prompt Based Style Tranfer":
-            self.output_label['text'] = "Please select type your style prompt and select an input image in that order"
-            self.show_text_prompt()
+            self.output_label['text'] = "Please type your style prompt and select an input image in that order"
+            self.show_style_text_prompt()
+            self.hide_mask_text_prompt()
+            self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
+        elif value == "Text-Prompt Based Location Masking":
+            self.output_label['text'] = "Please select type your desired object to mask as a prompt and select an input image in that order"
+            self.hide_style_text_prompt()
+            self.show_mask_text_prompt()
+            self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
+        elif value == "Text-Based Masked Style Transfer":
+            self.output_label['text'] = "Please select type your desired style and object to mask as a prompt and select an input image in that order"
+            self.show_style_text_prompt()
+            self.show_mask_text_prompt()
+            self.edge_smoothing_checkbox.pack(pady=5)  # Show checkbox
         elif value == "Grayscale":
             self.output_label['text'] = "Please select Image"
-            self.hide_text_prompt()
+            self.hide_style_text_prompt()
+            self.hide_mask_text_prompt()
+            self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
         else:
             self.output_label['text'] = "No option selected"
-            self.hide_text_prompt()
+            self.hide_style_text_prompt()
+            self.hide_mask_text_prompt()
+            self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
 
-    def hide_text_prompt(self):
-        self.text_prompt_label.pack_forget()
-        self.text_prompt_entry.pack_forget()
+    def hide_style_text_prompt(self):
+        self.style_text_prompt_label.pack_forget()
+        self.style_text_prompt_entry.pack_forget()
 
-    def show_text_prompt(self):
-        self.text_prompt_label.pack(pady=5)
-        self.text_prompt_entry.pack(pady=5)
+    def show_style_text_prompt(self):
+        self.style_text_prompt_label.pack(pady=5)
+        self.style_text_prompt_entry.pack(pady=5)
+
+    def hide_mask_text_prompt(self):
+        self.mask_text_prompt_label.pack_forget()
+        self.mask_text_prompt_entry.pack_forget()
+
+    def show_mask_text_prompt(self):
+        self.mask_text_prompt_label.pack(pady=5)
+        self.mask_text_prompt_entry.pack(pady=5)
 
     def process_image_factory(self, process_type):
         def style_process_image(file_path):
@@ -78,10 +129,22 @@ class App(tk.Tk):
                     #TODO apply depth map based style transfer
                     processed_img = img
                 elif process_type == "Text-Prompt Based Style Tranfer":
-                    text_prompt = self.text_prompt_entry.get()
-                    print(text_prompt)
-                    #TODO apply text prompt based style transfer
-                    processed_img = img
+                    text_prompt = self.style_text_prompt_entry.get()
+                    print(f"Performing Text-Prompt Based Style Transfer using text prompt: {text_prompt}")
+                    processed_img = text_transfer_model.perform_transfer(img, text_prompt)
+                elif process_type == "Text-Prompt Based Location Masking":
+                    text_prompt = self.mask_text_prompt_entry.get()
+                    print(f"Performing Text-Prompt Based Location Masking using text prompt: {text_prompt}")
+                    mask = mask_extractor.perform_mask_extraction(file_path[0], text_prompt)
+                    processed_img = Image.fromarray(mask)
+                elif process_type == "Text-Based Masked Style Transfer":
+                    edge_smoothing = self.edge_smoothing_var.get()  # Get the checkbox value
+                    style_text_prompt = self.style_text_prompt_entry.get()
+                    mask_text_prompt = self.mask_text_prompt_entry.get()
+                    print(f"Performing Text Based Masked Style Transfer using text prompts: {style_text_prompt} and {mask_text_prompt} with edge smoothing = {edge_smoothing}")
+                    mask = mask_extractor.perform_mask_extraction(file_path[0], mask_text_prompt)
+                    processed_img = text_transfer_model.perform_transfer(img, style_text_prompt)
+                    processed_img = segmentation_style_transfer(img, processed_img, mask, edge_smoothing=edge_smoothing)
                 elif process_type == "Grayscale":
                     processed_img = ImageOps.grayscale(img)
                 else:
