@@ -54,35 +54,48 @@ class App(tk.Tk):
         self.mask_text_prompt_label.pack_forget()
         self.mask_text_prompt_entry.pack_forget()
 
+        # Edge smoothing checkbox (usually hidden)
+        self.edge_smoothing_var = tk.BooleanVar(value=False)
+        self.edge_smoothing_checkbox = tk.Checkbutton(self, text="Enable Edge Smoothing", variable=self.edge_smoothing_var)
+        self.edge_smoothing_checkbox.pack(pady=5)
+        self.edge_smoothing_checkbox.pack_forget()  # Hide initially
+
     def option_printer(self, value):
         if value == "Style Transfer":
             self.output_label['text'] = "Please select Image and Style Image in the order"
             self.hide_style_text_prompt()
             self.hide_mask_style_prompt()
+            self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
         elif value == "Depth Map Based Style Transfer":
             self.output_label['text'] = "Please select Image, Depth Map and Style Image in the order"
             self.hide_style_text_prompt()
             self.hide_mask_text_prompt()
+            self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
         elif value == "Text-Prompt Based Style Tranfer":
             self.output_label['text'] = "Please type your style prompt and select an input image in that order"
             self.show_style_text_prompt()
             self.hide_mask_text_prompt()
+            self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
         elif value == "Text-Prompt Based Location Masking":
             self.output_label['text'] = "Please select type your desired object to mask as a prompt and select an input image in that order"
             self.hide_style_text_prompt()
             self.show_mask_text_prompt()
+            self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
         elif value == "Text-Based Masked Style Transfer":
             self.output_label['text'] = "Please select type your desired style and object to mask as a prompt and select an input image in that order"
             self.show_style_text_prompt()
             self.show_mask_text_prompt()
+            self.edge_smoothing_checkbox.pack(pady=5)  # Show checkbox
         elif value == "Grayscale":
             self.output_label['text'] = "Please select Image"
             self.hide_style_text_prompt()
             self.hide_mask_text_prompt()
+            self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
         else:
             self.output_label['text'] = "No option selected"
             self.hide_style_text_prompt()
             self.hide_mask_text_prompt()
+            self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
 
     def hide_style_text_prompt(self):
         self.style_text_prompt_label.pack_forget()
@@ -125,12 +138,13 @@ class App(tk.Tk):
                     mask = mask_extractor.perform_mask_extraction(file_path[0], text_prompt)
                     processed_img = Image.fromarray(mask)
                 elif process_type == "Text-Based Masked Style Transfer":
+                    edge_smoothing = self.edge_smoothing_var.get()  # Get the checkbox value
                     style_text_prompt = self.style_text_prompt_entry.get()
                     mask_text_prompt = self.mask_text_prompt_entry.get()
-                    print(f"Performing Text Based Masked Style Transfer using text prompts: {style_text_prompt} and {mask_text_prompt}")
+                    print(f"Performing Text Based Masked Style Transfer using text prompts: {style_text_prompt} and {mask_text_prompt} with edge smoothing = {edge_smoothing}")
                     mask = mask_extractor.perform_mask_extraction(file_path[0], mask_text_prompt)
                     processed_img = text_transfer_model.perform_transfer(img, style_text_prompt)
-                    processed_img = segmentation_style_transfer(img, processed_img, mask)
+                    processed_img = segmentation_style_transfer(img, processed_img, mask, edge_smoothing=edge_smoothing)
                 elif process_type == "Grayscale":
                     processed_img = ImageOps.grayscale(img)
                 else:
