@@ -1,7 +1,8 @@
 import numpy as np
 from PIL import Image
+import cv2
 
-def segmentation_style_transfer(content_image, style_image, segmentation_mask):
+def segmentation_style_transfer(content_image, style_image, segmentation_mask, edge_smoothing=True):
     """
     Merges a content and style image based on the segmentation mask. Where the mask is True, will take pixels from style image.
     Where mask is False, will take pixels from content image.
@@ -14,6 +15,7 @@ def segmentation_style_transfer(content_image, style_image, segmentation_mask):
         content_image (PIL Image): PIL image of original image
         style_image (PIL Image): PIL image of original image in new style
         segmentation_mask (NP array): True/False array of shape HxW
+        edge_smoothing (Bool): whether to smooth the intersections of the mask or not (default=True)
 
     Returns:
         merged_image (PIL Image): PIL image of the merged style and content images according to the mask
@@ -41,14 +43,47 @@ def segmentation_style_transfer(content_image, style_image, segmentation_mask):
         left_offset = (c_W - s_W) // 2
         content_array = content_array[:, left_offset:left_offset+s_W, :] # reduce size of content image
         segmentation_mask = segmentation_mask[:, left_offset:left_offset+s_W] # and mask (since it was created based on content image)
-
-    # broadcast segmentation mask to channels
-    segmentation_mask_broadcasted = np.repeat(segmentation_mask[:, :, np.newaxis], c_C, axis=2)
     
     # Merge the images
-    merged_array = np.where(segmentation_mask_broadcasted > 0, style_array, content_array)
+    if edge_smoothing:
+        merged_array = _edge_smoothing(content_array, style_array, segmentation_mask)
+    else:
+        # broadcast segmentation mask to channels
+        segmentation_mask_broadcasted = np.repeat(segmentation_mask[:, :, np.newaxis], c_C, axis=2)
+        merged_array = np.where(segmentation_mask_broadcasted > 0, style_array, content_array)
 
     # Convert the merged array to a pil image
     merged_image = Image.fromarray(merged_array)
 
     return merged_image
+
+def _edge_smoothing(content_array, style_array, segmentation_mask, blur_strength=5):
+    """
+    Merges a content and style array based on the segmentation mask. Where the mask is True, will take pixels from style image.
+    Where mask is False, will take pixels from content image. Where edges of mask are, will smooth transition between pixels using gaussian blur.
+
+    NOTE: expects content and style images to have same number of channels
+
+    Args:
+        content_array (NP array): array of original image (H x W x 3)
+        style_array (NP array): array of original image in new style (H x W x 3)
+        segmentation_mask (NP array): True/False array of shape HxW
+
+    Returns:
+        merged_array (NP array): array of the merged style and content images according to the mask
+    """
+    # Convert mask from True/False to 0 - 255 (for cv2)
+    num_seg_mask = np.where(segmentation_mask, 1, 0).astype(np.uint8) * 255
+
+    # Blur edges of mask
+    blurred_mask = cv2.GaussianBlur(num_seg_mask, (blur_strength, blur_strength), 0)
+
+    # Convert mask to 0 - 1 (for easy smooth multiplication)
+    normalized_blurred_mask = blurred_mask / 255.0
+
+    # Combine images according to smoothened mask
+    # [..., None] allows broadcasting of mask to other channels in image
+    # Convert to uint8 for PIL
+    merged_array = (content_array * (1 - normalized_blurred_mask[..., None]) + style_array * normalized_blurred_mask[...,None]).astype(np.uint8)
+    
+    return merged_array
