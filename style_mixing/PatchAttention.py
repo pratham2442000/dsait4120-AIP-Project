@@ -42,7 +42,7 @@ class PatchAttention():
         feats = content_pad(feats)
 
         # permute the style features to allow matrix multiplication with the unfolded content features
-        if is_style:
+        if not is_style:
             return unfold(feats).permute(0, 2, 1)
         else:
             return unfold(feats)
@@ -56,19 +56,23 @@ class PatchAttention():
         content_layer_feat = channel_wise_normalization(content_feats[self.layer_to_take])
         style_layer_feats = [channel_wise_normalization(feat[self.layer_to_take]) for feat in style_feats]
 
-        # Get a 1x1 convolution of all features
-        content_layer_feat = self.get_conv_1x1(content_layer_feat, content_layer_feat.shape[1])
-        style_layer_feats = [self.get_conv_1x1(feats, feats.shape[1]) for feats in style_layer_feats]
-        style_layer_fused_feats = []
-        for feats in fused_style_feats:
-            convolved_feats = self.get_conv_1x1(feats, feats.shape[1])
-            style_layer_fused_feats.append(convolved_feats.view(convolved_feats.shape[0], convolved_feats.shape[1], -1))
+        # Bring all style layer features to the same size as the content layer
+        style_layer_feats = [F.interpolate(feats, size=(content_layer_feat.shape[2], content_layer_feat.shape[3]))
+                             for feats in style_layer_feats]
+
+        batches = content_layer_feat.shape[0]
+        out_channels = 70
+
+        # Get a 1x1 convolution of all features - bring them to the same channel size
+        content_layer_feat = self.get_conv_1x1(content_layer_feat, content_layer_feat.shape[1], out_channels=out_channels)
+        style_layer_feats = [self.get_conv_1x1(feats, feats.shape[1], out_channels=out_channels) for feats in style_layer_feats]
+        style_layer_fused_feats = [self.get_conv_1x1(feats, feats.shape[1], out_channels=out_channels) for feats in fused_style_feats]
 
         # Unfold the content and style features
         vectorized_patches_content = self.pad_and_unfold(content_layer_feat)
         vectorized_patches_styles = [self.pad_and_unfold(feats, is_style=True) for feats in style_layer_feats]
 
-        f_s_fused = []
+        f_s_fused1 = []
         con_f_coresp = []
 
         for i in range(len(vectorized_patches_styles)):
@@ -78,20 +82,18 @@ class PatchAttention():
             # Matrix multiplication of content and style features => correspondence score
             corresp_score = torch.matmul(vectorized_patches_styles[i], vectorized_patches_content)
 
-            semantic_attention_map = F.softmax(corresp_score, dim=1)
+            semantic_attention_map = F.softmax(corresp_score, dim=-1)
 
             assert semantic_attention_map.shape == corresp_score.shape
 
             # Element-wise multiplication
             con_f_coresp.append(corresp_score * semantic_attention_map)
 
-            fused_style_feats_downsampled = nn.Conv1d(style_layer_fused_feats[i].shape[1], 70, kernel_size=1)(style_layer_fused_feats[i])
+            f_s_fused = style_layer_fused_feats[i].view(batches, -1, semantic_attention_map.shape[2])
 
-            print(semantic_attention_map.shape)
-            print(fused_style_feats_downsampled.shape)
+            # Matric multiplication
+            f_s_fused1.append(torch.matmul(f_s_fused, semantic_attention_map))
 
-            mult_f_s_fused = torch.matmul(semantic_attention_map, style_layer_fused_feats[i])
-            print(mult_f_s_fused.shape)
 
-        return f_s_fused, con_f_coresp
+        return f_s_fused1, con_f_coresp
 

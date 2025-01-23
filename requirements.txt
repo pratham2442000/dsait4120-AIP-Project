@@ -1,1 +1,6 @@
 tkinterdnd2~=0.4.2
+pillow~=11.1.0
+torch
+torchvision
+matplotlib
+numpy==2.2.1

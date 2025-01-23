@@ -41,9 +41,6 @@ multi_lvl_fusion = MultiLevelFeatureFusion()
 # Get fused content features
 fused_content_feats = multi_lvl_fusion.get_fused_output(content_features)
 
-print(content_img.shape)
-print(content_features['relu4_1'].shape)
-
 # Small test to check if output of content features preprocessing is fine
 decoded_content = encoder_decoder.decoder(fused_content_feats.shape[1])(fused_content_feats)
 
