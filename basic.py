@@ -5,15 +5,17 @@ import torch
 import numpy as np
 from text.FastTextTransfer import FastTextStyleTransfer
 from text.TextMaskExtractor import TextMaskExtractor
+from text.EmojiMaskExtractor import EmojiMaskExtractor
 from segmentation_style_transfer import segmentation_style_transfer
 
 #add stuff here, current if only accepts one image at a time
-processing_options = ["Style Transfer", "Grayscale", "Depth Map Based Style Transfer", "Text-Prompt Based Style Tranfer", "Text-Prompt Based Location Masking", "Text-Based Masked Style Transfer"]
+processing_options = ["Style Transfer", "Grayscale", "Depth Map Based Style Transfer", "Text-Prompt Based Style Tranfer", "Text-Prompt Based Location Masking", "Text-Based Masked Style Transfer", "Emoji-Based Text Mask Generation"]
 
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
 text_transfer_model = FastTextStyleTransfer(device)
 mask_extractor = TextMaskExtractor(device)
+emoji_mask_extractor = EmojiMaskExtractor(device)
 
 class App(tk.Tk):
     def __init__(self):
@@ -77,15 +79,20 @@ class App(tk.Tk):
             self.hide_mask_text_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
         elif value == "Text-Prompt Based Location Masking":
-            self.output_label['text'] = "Please select type your desired object to mask as a prompt and select an input image in that order"
+            self.output_label['text'] = "Please type your desired object to mask as a prompt and select an input image in that order"
             self.hide_style_text_prompt()
             self.show_mask_text_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
         elif value == "Text-Based Masked Style Transfer":
-            self.output_label['text'] = "Please select type your desired style and object to mask as a prompt and select an input image in that order"
+            self.output_label['text'] = "Please type your desired style and object to mask as a prompt and select an input image in that order"
             self.show_style_text_prompt()
             self.show_mask_text_prompt()
             self.edge_smoothing_checkbox.pack(pady=5)  # Show checkbox
+        elif value == "Emoji-Based Text Mask Generation":
+            self.output_label['text'] = "Please type your desired style to create a mask for based on emojis"
+            self.show_style_text_prompt()
+            self.hide_mask_text_prompt()
+            self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
         elif value == "Grayscale":
             self.output_label['text'] = "Please select Image"
             self.hide_style_text_prompt()
@@ -145,6 +152,11 @@ class App(tk.Tk):
                     mask = mask_extractor.perform_mask_extraction(file_path[0], mask_text_prompt)
                     processed_img = text_transfer_model.perform_transfer(img, style_text_prompt)
                     processed_img = segmentation_style_transfer(img, processed_img, mask, edge_smoothing=edge_smoothing)
+                elif process_type == "Emoji-Based Text Mask Generation":
+                    text_prompt = self.style_text_prompt_entry.get()
+                    print(f"Performing Text-Prompt Emoji-Based Style Masking using text prompt: {text_prompt}")
+                    mask = emoji_mask_extractor.perform_emoji_mask_extraction(text_prompt)
+                    processed_img = Image.fromarray(mask.astype(np.uint8)*255)
                 elif process_type == "Grayscale":
                     processed_img = ImageOps.grayscale(img)
                 else:
