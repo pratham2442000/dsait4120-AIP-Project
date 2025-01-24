@@ -1,6 +1,12 @@
 tkinterdnd2~=0.4.2
-pillow~=11.1.0
-torch
+torch==1.13.1
+huggingface-hub==0.25.0
+sentence-transformers==2.2.2
 torchvision
+opencv-python
 matplotlib
-numpy==2.2.1
+tqdm
+openai-clip
+Pillow
+groundingdino-py
+segment_anything

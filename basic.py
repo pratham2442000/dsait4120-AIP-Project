@@ -20,7 +20,7 @@ class App(tk.Tk):
         self.open_button.pack(pady=10)
 
         paddings = {'padx': 5, 'pady': 5}
-        self.processing_var = tk.StringVar(value="Style Transfer")
+        self.processing_var = tk.StringVar(value="Open Image Processing Menu")
         self.processing_menu = tk.OptionMenu(self, self.processing_var, *processing_options, command=self.option_printer)
         self.processing_menu.pack(pady=10)
         self.output_label = ttk.Label(self, foreground='red')

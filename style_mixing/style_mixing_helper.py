@@ -1,3 +1,4 @@
+import copy
 import numpy as np
 import torch
 import torch.nn as nn
@@ -45,10 +46,11 @@ def seed_everything(seed):
     torch.manual_seed(seed)
 
 class Vgg19(torch.nn.Module):
-    def __init__(self, image_layers, device):
+    def __init__(self, image_layers, is_decoder=False, device):
         super().__init__()
         vgg = models.vgg19(weights=models.VGG19_Weights.IMAGENET1K_V1).features.to(device).eval()
-        self.slices = []
+        self.slices_encoder = []
+        self.slices_decoder = []
         self.layer_names = []
         self._remaining_layers = set(image_layers)
         self._conv_names = [
@@ -67,12 +69,15 @@ class Vgg19(torch.nn.Module):
         ]
 
         i = 0
-        i_relu = 0
-        model = torch.nn.Sequential()
+        layers_enc = []
+        layers_dec = []
         for layer in vgg.children():
             new_slice = False
-            if isinstance(layer, nn.Conv2d):
-                name = self._conv_names[i]
+
+            layer_cpy = copy.deepcopy(layer)
+
+            if isinstance(layer, nn.ReLU):
+                name = self.relu_names[i]
                 i += 1
 
                 if name in image_layers:
@@ -80,27 +85,48 @@ class Vgg19(torch.nn.Module):
                     self.layer_names.append(name)
                     self._remaining_layers.remove(name)
 
-            elif isinstance(layer, nn.ReLU):
-                name = self.relu_names[i]
-                layer = nn.ReLU(inplace=False)
-                i_relu += 1
+                layer_cpy._name = name
 
-                if name in image_layers:
-                    new_slice = True
-                    self.layer_names.append(name)
-                    self._remaining_layers.remove(name)
+                layers_enc.append(layer_cpy)
+                layers_dec.append(layer_cpy)
+
+            elif isinstance(layer, nn.Conv2d):
+                # Append this layer for
+                name = 'conv{}'.format(i)
+
+                layers_enc.append(layer)
+
+                layers_dec.append(nn.ConvTranspose2d(in_channels=layer.out_channels, out_channels=layer.in_channels,
+                                              kernel_size=layer.kernel_size, stride=layer.stride, padding=layer.padding))
+
+                layer_cpy._name = name
+
+                layers_enc.append(layer_cpy)
+                layers_dec.append(layer_cpy)
+
 
             elif isinstance(layer, nn.MaxPool2d):
                 name = 'pool{}'.format(i)
 
+                layer_cpy._name = name
+
+                layers_enc.append(layer_cpy)
+                layers_dec.append(layer_cpy)
+
             elif isinstance(layer, nn.BatchNorm2d):
                 name = 'bn{}'.format(i)
 
-            model.add_module(name, layer)
+                layer_cpy._name = name
+
+                layers_enc.append(layer_cpy)
+                layers_dec.append(layer_cpy)
 
             if new_slice:
-                self.slices.append(model)
-                model = torch.nn.Sequential()
+                self.slices_encoder.append(torch.nn.Sequential(*layers_enc))
+                self.slices_decoder.append(torch.nn.Sequential(layers_dec.reverse()))
+
+                layers_enc = []
+                layers_dec = []
 
             if len(self._remaining_layers) < 1:
                 break
@@ -121,14 +147,14 @@ class Vgg19(torch.nn.Module):
         # Inspired by decoder from Huang, Zhang and Gao (2019)
         return nn.Sequential(
             nn.ReflectionPad2d((1, 1, 1, 1)),
-            nn.Conv2d(channels, channels // 2, (3, 3)),
+            nn.Conv2d(channels, channels // 8, (3, 3)),
             nn.ReLU(),
-            nn.ReflectionPad2d((1, 1, 1, 1)),
-            nn.Conv2d(channels // 2, channels // 4, (3, 3)),
+            # nn.ReflectionPad2d((1, 1, 1, 1)),
+            # nn.Conv2d(channels // 2, channels // 4, (3, 3)),
             # nn.ReLU(),
             # nn.ReflectionPad2d((1, 1, 1, 1)),
             # nn.Conv2d(channels // 4, channels // 8, (3, 3)),
             # nn.ReLU(),
             nn.ReflectionPad2d((1, 1, 1, 1)),
-            nn.Conv2d(channels // 4, 3, (3, 3)),
+            nn.Conv2d(channels // 8, 3, (3, 3)),
         )
