@@ -18,7 +18,7 @@ class MultiLevelFeatureFusion():
     def channel_wise_attention(self, x, channels, reduction_ratio=2):
         # input shape: [B, C, H, W]
         pooled = nn.AdaptiveAvgPool2d(1)(x)
-        pooled = pooled.view(pooled.size(0), -1)
+        pooled = pooled.view(pooled.size(0), pooled.size(1))
 
         fc1 = nn.Linear(channels, channels // reduction_ratio, bias=False)
         fc2 = nn.Linear(channels // reduction_ratio, channels, bias=False)
@@ -29,18 +29,18 @@ class MultiLevelFeatureFusion():
         result = nn.ReLU(inplace=True)(result)
         result = nn.Sigmoid()(result)
 
-        # final shape: [B, C]
-        return result
+        # final shape: [B, C, H, W]
+        return x * result.view(result.shape[0], result.shape[1], 1, 1).expand_as(x)
 
-    def pad_and_convolve(self, input, kernel_size, input_channels, output_channels):
+    def convolve(self, input_feats, kernel_size, input_channels, output_channels):
 
         """"
         pad the image when applying a convolution to maintain the image size
         """
 
-        conv = nn.Conv2d(in_channels=input_channels, out_channels=output_channels, kernel_size=kernel_size, padding=kernel_size // 2)
+        conv = nn.Conv2d(in_channels=input_channels, out_channels=output_channels, kernel_size=kernel_size)
 
-        return conv(input)
+        return conv(input_feats)
 
     def get_fused_output(self, input_feature_dict):
 
@@ -50,36 +50,34 @@ class MultiLevelFeatureFusion():
         """
 
         feats_per_layer = {}
-        max_conv_size = [-1, -1]
 
         # Apply a 1 x 1 convolution to the extracted features from all layers
         for layer in self.layers_to_fuse:
             # Conv shape: [B, out_channels, feat_size, feat_size]
-            feats_per_layer[layer] = self.pad_and_convolve(input_feature_dict[layer], 1, input_feature_dict[layer].shape[1], 70)
-
-            if feats_per_layer[layer].shape[2] > max_conv_size[0]:
-                max_conv_size[0] = feats_per_layer[layer].shape[2]
-            if feats_per_layer[layer].shape[3] > max_conv_size[1]:
-                max_conv_size[1] = feats_per_layer[layer].shape[3]
+            feats_per_layer[layer] = self.convolve(input_feature_dict[layer], 1,
+                                                           input_feature_dict[layer].shape[1], 512)
 
         resized_feats = []
+        interp_shape = feats_per_layer['relu4_1'].size()[2:]
 
         # Bring all features to the same size by interpolation
         for layer in self.layers_to_fuse:
-            # Conv shape: [B, out_channels, max_feat_size, max_feat_size]
-            resized_feats.append(F.interpolate(feats_per_layer[layer], size=(max_conv_size[0], max_conv_size[1])))
+            # Conv shape: [B, out_channels, mid_feat_size, mid_feat_size]
+            if layer != 'relu4_1':
+                resized_feats.append(F.interpolate(feats_per_layer[layer], size=(interp_shape[0], interp_shape[1]),
+                                               mode='bilinear', align_corners=True))
+            else: resized_feats.append(feats_per_layer[layer])
 
         # Concatenate features for all layers
-        # shape: [B, out_channels * 3, max_feat_size, max_feat_size]
+        # shape: [B, out_channels * 3, mid_feat_size, mid_feat_size]
         feat_layer_concat = torch.cat(resized_feats, dim=1)
 
         # Apply channel wise attention to the feature concatenation
         feat_layer_processed = self.channel_wise_attention(feat_layer_concat, channels=feat_layer_concat.shape[1])
-        feat_layer_processed = feat_layer_processed.view(feat_layer_processed.shape[0], feat_layer_processed.shape[1], 1, 1)
 
         # Element-wise multiplication of the processed features with the original features
         fused_feats = feat_layer_concat * feat_layer_processed
         # Apply a 3x3 convolution to the fused feats
-        fused_feats = self.pad_and_convolve(fused_feats, 3, fused_feats.shape[1], 70)
+        fused_feats = self.convolve(fused_feats, 3, fused_feats.shape[1], 512)
 
         return fused_feats
