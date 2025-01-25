@@ -6,8 +6,8 @@ from helper_functions import *
 from your_code_here import *
 
 
-def run_style_transfer(vgg_mean, vgg_std, content_img, style_img, num_steps, random_init, w_style, w_content, w_tv,
-                       w_edge, print_iter=50, channel_attention=False):
+def run_style_transfer(vgg_mean, vgg_std, content_img, style_imgs, num_steps, random_init, w_style, w_content, w_tv,
+                       w_edge, style_img_weights, print_iter=50, channel_attention=False):
     """ Neural Style Transfer optmization procedure for a single style image.
 
     # Parameters:
@@ -31,7 +31,7 @@ def run_style_transfer(vgg_mean, vgg_std, content_img, style_img, num_steps, ran
     model = Vgg19(content_layers, style_layers, device)
 
     # TODO: 1. Normalize Input images
-    normed_style_img = normalize(style_img, vgg_mean, vgg_std)
+    normed_style_imgs = [normalize(img, vgg_mean, vgg_std) for img in style_imgs]
     normed_content_img = normalize(content_img, vgg_mean, vgg_std)
 
     if w_edge > 0:
@@ -40,7 +40,7 @@ def run_style_transfer(vgg_mean, vgg_std, content_img, style_img, num_steps, ran
     # Retrieve feature maps for content and style image
     # We do not need to calculate gradients for these feature maps
     with torch.no_grad():
-        style_features = model(normed_style_img)
+        style_features = [model(normed_style_img) for normed_style_img in normed_style_imgs]
         content_features = model(normed_content_img)
 
     # Either initialize the image from random noise or from the content image
@@ -79,7 +79,7 @@ def run_style_transfer(vgg_mean, vgg_std, content_img, style_img, num_steps, ran
             # TODO: 3. Calculate the style loss
             s_loss = 0
             if w_style > 0:
-                s_loss = w_style * style_loss(input_features, style_features, style_layers, channel_attention)
+                s_loss = w_style * style_loss(input_features, style_features, style_layers, style_img_weights)
 
             # TODO: 4. Calculate the total variation loss
             tv_loss = 0
@@ -119,9 +119,10 @@ if __name__ == '__main__':
     seed_everything(101)
 
     device = 'cpu'  # NOTE: Make sure that if you use cuda that it also runs on CPU
-    style_img_name = 'starry_night.jpg'  # 'gogh.jpg', 'munch.jpg', 'duck.jpg'
-    content_img_name = 'dog.jpeg'  # 'duck.jpg', 'gogh.jpg', 'munch.jpg'
-    img_size = 128  # '128', '256'
+    style_img_name1 = 'picasso.jpg'
+    style_img_name2 = 'starry_night.jpg'
+    content_img_name = 'dog-big.jpg'
+    img_size = 256  # '128', '256'
     print_iter = 50
 
     # Hyperparameters
@@ -139,6 +140,7 @@ if __name__ == '__main__':
         w_content = 1
         w_tv = 2e1
         w_edge = 2e1
+        style_img_weights=[0.5, 0.5]
 
     # Choose what feature maps to extract for the content and style loss
     # We use the ones as mentioned in Gatys et al. 2016
@@ -147,12 +149,14 @@ if __name__ == '__main__':
 
     # Paths
     out_folder = 'style_transfer/outputs'
-    style_img_path = os.path.join('data/style_imgs', style_img_name)
+    style_img_path1 = os.path.join('data/style_imgs', style_img_name1)
+    style_img_path2 = os.path.join('data/style_imgs', style_img_name2)
     content_img_path = os.path.join('data/content_imgs', content_img_name)
     os.makedirs(out_folder, exist_ok=True)
 
     # Load style and content images as resized (spatially square) tensors
-    style_img = image_loader(style_img_path, device=device, img_size=img_size)
+    style_img1 = image_loader(style_img_path1, device=device, img_size=img_size)
+    style_img2 = image_loader(style_img_path2, device=device, img_size=img_size)
     content_img = image_loader(content_img_path, device=device, img_size=img_size)
 
     # Define the channel-wise mean and standard deviation used for VGG training
@@ -161,18 +165,18 @@ if __name__ == '__main__':
 
     # Image optimization
     output, target_gradient_img = run_style_transfer(
-        vgg_mean, vgg_std, content_img, style_img, num_steps=num_steps,
+        vgg_mean, vgg_std, content_img, [style_img1, style_img2], num_steps=num_steps,
         random_init=True, w_style=w_style, w_content=w_content, w_tv=w_tv,
-        w_edge=w_edge, print_iter=print_iter, channel_attention=True)
+        w_edge=w_edge, style_img_weights=style_img_weights, print_iter=print_iter, channel_attention=True)
 
-    file_name = f"{content_img_name.split('.')[0]}_to_{style_img_name.split('.')[0]}"
+    file_name = f"{content_img_name.split('.')[0]}_to_{style_img_name1.split('.')[0]}"
     output_name1 = f'{file_name} img_size-{img_size} num_steps-{num_steps} w_content-{w_content} w_style-{w_style} w_tv-{w_tv} w_edge-{w_edge} channel_att_both-True'
     save_image(output, title=output_name1, out_folder=out_folder)
 
-    # Displaying the gradient images
-    Gx = target_gradient_img[:, 0]
-    Gx = (Gx - Gx.min()) / (Gx.max() - Gx.min())
-    Gy = target_gradient_img[:, 1]
-    Gy = (Gy - Gy.min()) / (Gy.max() - Gy.min())
-    save_image(Gx, title=f'{content_img_name.split(".")[0]} sobel_x', out_folder=out_folder)
-    save_image(Gy, title=f'{content_img_name.split(".")[0]} sobel_y', out_folder=out_folder)
+    # # Displaying the gradient images
+    # Gx = target_gradient_img[:, 0]
+    # Gx = (Gx - Gx.min()) / (Gx.max() - Gx.min())
+    # Gy = target_gradient_img[:, 1]
+    # Gy = (Gy - Gy.min()) / (Gy.max() - Gy.min())
+    # save_image(Gx, title=f'{content_img_name.split(".")[0]} sobel_x', out_folder=out_folder)
+    # save_image(Gy, title=f'{content_img_name.split(".")[0]} sobel_y', out_folder=out_folder)

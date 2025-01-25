@@ -1,6 +1,11 @@
 from torch import nn
 
 class ChannelAttention(nn.Module):
+
+    """"
+    Applies channel-wise attention to a
+    """
+
     def __init__(self, in_channels, reduction_ratio=2):
         super(ChannelAttention, self).__init__()
         self.channels = in_channels

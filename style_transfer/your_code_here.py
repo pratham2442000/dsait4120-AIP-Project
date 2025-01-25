@@ -1,7 +1,10 @@
 import torch
 import torch.optim as optim
+from typing import List
+from torch import Tensor
 from helper_functions import *
 from style_transfer.ChannelAttention import ChannelAttention
+from style_transfer.StyleMixer import StyleMixer
 
 
 # WARNING: Do not import any other libraries or files
@@ -99,7 +102,7 @@ def gram_matrix(x):
     return x
 
 
-def style_loss(input_features, style_features, style_layers, channel_attention=False):
+def style_loss(input_features, style_features:List[Tensor], style_layers, style_img_weights):
     """ Calculates the style loss as in Gatys et al. 2016.
 
     # Parameters:
@@ -127,8 +130,14 @@ def style_loss(input_features, style_features, style_layers, channel_attention=F
         # normalized Gram matrix for input image
         input_feat_activation = gram_matrix(input_features[layer])
 
-        # normalized Gram matrix for style image
-        style_feat_activation = gram_matrix(style_feat_activation)
+        if len(style_features) == 1:
+            # normalized Gram matrix for style image
+            style_feat_activation = gram_matrix(style_features[0][layer])
+        else:
+            style_feats_per_layer = [feats[layer] for feats in style_features]
+            style_mixer = StyleMixer(style_feats_per_layer, style_img_weights)
+            style_feat_activation = style_mixer.mix()
+            style_feat_activation = gram_matrix(style_feat_activation)
 
         # Compute Mean Squared Error between the input gram matrix and the style gram matrix
         mse_loss = torch.nn.MSELoss(reduction='mean')
