@@ -68,10 +68,15 @@ def _edge_smoothing(content_array, style_array, segmentation_mask, blur_strength
         content_array (NP array): array of original image (H x W x 3)
         style_array (NP array): array of original image in new style (H x W x 3)
         segmentation_mask (NP array): True/False array of shape HxW
+        blur_strength (int): how strong the smoothing should be. NOTE: MUST BE ODD
 
     Returns:
         merged_array (NP array): array of the merged style and content images according to the mask
     """
+    # Make sure blur strength is odd
+    if blur_strength % 2 != 1:
+        blur_strength += 1
+
     # Convert mask from True/False to 0 - 255 (for cv2)
     num_seg_mask = np.where(segmentation_mask, 1, 0).astype(np.uint8) * 255
 
