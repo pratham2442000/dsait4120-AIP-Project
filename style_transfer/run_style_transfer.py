@@ -2,8 +2,8 @@ import os
 import torch
 import torch.optim as optim
 
-from helper_functions import *
-from your_code_here import *
+from style_transfer.helper_functions import *
+from style_transfer.your_code_here import *
 
 
 def run_style_transfer(vgg_mean, vgg_std, content_img, style_imgs, num_steps, random_init, w_style, w_content, w_tv,

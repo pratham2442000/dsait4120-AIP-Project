@@ -9,7 +9,6 @@ import torch.nn as nn
 import torch.optim as optim
 import torchvision.models as models
 import torchvision.transforms as transforms
-from helper_functions import *
 
 
 def seed_everything(seed):

@@ -2,7 +2,7 @@ import torch
 import torch.optim as optim
 from typing import List
 from torch import Tensor
-from helper_functions import *
+from style_transfer.helper_functions import *
 from style_transfer.ChannelAttention import ChannelAttention
 from style_transfer.StyleMixer import StyleMixer
 

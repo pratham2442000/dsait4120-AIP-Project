@@ -92,54 +92,63 @@ class App(tk.Tk):
             self.hide_mask_style_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
             self.hide_slider()
+            self.hide_all_style_mixing_sliders()
         elif value == "Depth Map Based Style Transfer":
             self.output_label['text'] = "Please select Image, Depth Map and Style Image in the order"
             self.hide_style_text_prompt()
             self.hide_mask_text_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
             self.hide_slider()
+            self.hide_all_style_mixing_sliders()
         elif value == "Text-Prompt Based Style Tranfer":
             self.output_label['text'] = "Please type your style prompt and select an input image in that order"
             self.show_style_text_prompt()
             self.hide_mask_text_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
             self.hide_slider()
+            self.hide_all_style_mixing_sliders()
         elif value == "Text-Prompt Based Location Masking":
             self.output_label['text'] = "Please type your desired object to mask as a prompt and select an input image in that order"
             self.hide_style_text_prompt()
             self.show_mask_text_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
             self.hide_slider()
+            self.hide_all_style_mixing_sliders()
         elif value == "Text-Based Masked Style Transfer":
             self.output_label['text'] = "Please type your desired style and object to mask as a prompt and select an input image in that order"
             self.show_style_text_prompt()
             self.show_mask_text_prompt()
             self.edge_smoothing_checkbox.pack(pady=5)  # Show checkbox
             self.hide_slider()
+            self.hide_all_style_mixing_sliders()
         elif value == "Emoji-Based Text Mask Generation":
             self.output_label['text'] = "Please type your desired style to create a mask for based on emojis"
             self.show_style_text_prompt()
             self.hide_mask_text_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
             self.hide_slider()
+            self.hide_all_style_mixing_sliders()
         elif value == "Text-Prompt Emoji-Based Location Masking":
             self.output_label['text'] = "Please type your desired style and object to mask as a prompt and select an input image in that order"
             self.show_style_text_prompt()
             self.show_mask_text_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
             self.hide_slider()
+            self.hide_all_style_mixing_sliders()
         elif value == "Text-Prompt Emoji-Location-Based Masked Style Transfer":
             self.output_label['text'] = "Please type your desired style and object to mask as a prompt and select an input image in that order"
             self.show_style_text_prompt()
             self.show_mask_text_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
             self.show_slider()
+            self.hide_all_style_mixing_sliders()
         elif value == "Grayscale":
             self.output_label['text'] = "Please select Image"
             self.hide_style_text_prompt()
             self.hide_mask_text_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
             self.hide_slider()
+            self.hide_all_style_mixing_sliders()
         elif value == "Mixed Style Transfer":
             self.output_label['text'] = "Please select Image and (one or) multiple Style Images in that order"
             self.hide_style_text_prompt()
@@ -152,6 +161,7 @@ class App(tk.Tk):
             self.hide_mask_text_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
             self.hide_slider()
+            self.hide_all_style_mixing_sliders()
 
     def hide_style_text_prompt(self):
         self.style_text_prompt_label.pack_forget()
