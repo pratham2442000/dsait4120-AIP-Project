@@ -2,7 +2,11 @@ import gradio as gr
 import numpy as np
 from PIL import Image, ImageFilter
 import torch
+import cv2
+import os
+import tempfile
 
+# Set up text related imports and models
 from text.FastTextTransfer import FastTextStyleTransfer
 from text.TextMaskExtractor import TextMaskExtractor
 from text.EmojiMaskExtractor import EmojiMaskExtractor
@@ -14,6 +18,9 @@ device = 'cuda' if torch.cuda.is_available() else 'cpu'
 text_transfer_model = FastTextStyleTransfer(device)
 mask_extractor = TextMaskExtractor(device)
 emoji_mask_extractor = EmojiMaskExtractor(device)
+
+# Set up temporary directory used for processed videos
+video_temp_dir = tempfile.TemporaryDirectory()
 
 """
 This script demonstrates an interactive image processing application using Gradio.
@@ -38,7 +45,7 @@ This script includes examples of:
 - Style image application
 """
 
-# List of available effects
+# List of available MAIN effects
 list_of_effects = ["Convert Output to Grayscale", "Text-Based Effects", "Gaussian Blur", "Style Tranfer TODO"]
 text = list_of_effects[1]
 slider = list_of_effects[2]
@@ -62,14 +69,14 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
         image_filepath (gr.Image): Input image filepath.
         checkbox_values (list): Selected main effects.
         input_style (PIL.Image, optional): Style image.
-        slider_value (float, optional): Slider value for effect intensity.
+        slider_value (float, optional): Slider value for gaussian blur intensity.
         text_checkbox_values (list, optional): Selected text effects
         text_box (str, optional): Selected text style
         text_location_box (str, optional): Selected text mask
         text_style_masking_box (str, optional): Selected text style mask
         AND MORE...
     Returns:
-        PIL.Image: Processed output image.
+        PIL.Image: Processed output image in "L" or "RGB" format
     """
     # Load image in from filepath
     image = None
@@ -133,7 +140,7 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
                 return None
             
             mask = mask_extractor.perform_mask_extraction(image_filepath, content_mask_prompt)
-            output_image = Image.fromarray(mask)
+            output_image = Image.fromarray(mask).convert("L")
 
         elif list_of_text_effects[0] not in text_checkbox_values and list_of_text_effects[1] not in text_checkbox_values and list_of_text_effects[2] in text_checkbox_values:
             # We may or may not have an input image, don't want to do style transfer, we don't have a content mask prompt, and do have a style mask prompt
@@ -145,7 +152,7 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
                 return None
             
             mask = emoji_mask_extractor.perform_emoji_mask_extraction(style_mask_prompt)
-            output_image = Image.fromarray(mask.astype(np.uint8)*255)
+            output_image = Image.fromarray(mask.astype(np.uint8)*255).convert("L")
 
         elif image and list_of_text_effects[0] not in text_checkbox_values and list_of_text_effects[1] in text_checkbox_values and list_of_text_effects[2] in text_checkbox_values:
             # We have an input image, don't want to do style transfer, we do have a content mask prompt, and do have a style mask prompt
@@ -160,7 +167,7 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
             mask = mask_extractor.perform_mask_extraction(image_filepath, content_mask_prompt)
             emoji_mask = emoji_mask_extractor.perform_emoji_mask_extraction(style_mask_prompt)
             merged_mask = _merge_content_style_segmentation_masks(mask, emoji_mask)
-            output_image = Image.fromarray((merged_mask*255).astype(np.uint8))
+            output_image = Image.fromarray((merged_mask*255).astype(np.uint8)).convert("L")
 
         else: # current text options are valid
             return None
@@ -190,6 +197,88 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
         
     return output_image
 
+def apply_video_process(video_filepath, checkbox_values, input_style=None, slider_value=None, text_checkbox_values=None, text_box=None, text_location_box=None, text_style_masking_box=None):
+    """
+    Apply the selected image processing effects on a video. Save the video in a temporary directory.
+
+    Args:
+        video_filepath (gr.Video): Input video filepath.
+        checkbox_values (list): Selected main effects.
+        input_style (PIL.Image, optional): Style image.
+        slider_value (float, optional): Slider value for gaussian blur intensity.
+        text_checkbox_values (list, optional): Selected text effects
+        text_box (str, optional): Selected text style
+        text_location_box (str, optional): Selected text mask
+        text_style_masking_box (str, optional): Selected text style mask
+        AND MORE...
+    Returns:
+        output_video_filepath (str): Processed output video filepath
+    """
+    # If no input video, return an empty video
+    if not video_filepath:
+        return None
+    
+    # Open the input video
+    cap = cv2.VideoCapture(video_filepath)
+    fps = cap.get(cv2.CAP_PROP_FPS) # get fps of original image
+    num_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) # get number of frames in original image
+    frames = [] # to store list of processed np array frames to be written to the video (in cv2 BGR format)
+    # Temporary directory to store image frames (because apply_image_process requires image filepaths)
+    with tempfile.TemporaryDirectory() as temp_dir:
+        frame_count = 0
+        while cap.isOpened(): # while video is open
+            ret, frame = cap.read() # get frame
+            if not ret: # if frame unsuccessfully read, video is no longer playing so break
+                break
+
+            # Convert the frame to image file and save temporarily
+            frame_filename = os.path.join(temp_dir, f"frame_{frame_count}.jpg")
+            cv2.imwrite(frame_filename, frame)
+
+            # Apply image processing to each frame
+            processed_frame = apply_image_process(frame_filename, checkbox_values, input_style, slider_value, text_checkbox_values, text_box, text_location_box, text_style_masking_box)
+
+            # Convert PIL image to numpy array BGR format for video saving later
+            if processed_frame.mode == 'RGB':
+                # Convert RGB PIL to BGR for OpenCV
+                processed_frame = cv2.cvtColor(np.array(processed_frame), cv2.COLOR_RGB2BGR)
+            elif processed_frame.mode == 'L': # grayscale
+                    # Convert grayscale PIL to BGR for OpenCV
+                    processed_frame = cv2.cvtColor(np.array(processed_frame), cv2.COLOR_GRAY2BGR)
+            else:
+                print("WARNING: Returned processed image is in weird non-PIL format...")
+            
+            # Append frame
+            frames.append(processed_frame)
+
+            print(f"Finished processing frame: {frame_count + 1} out of {num_frames}") # Status message
+
+            frame_count += 1
+
+        cap.release() # Release the input video
+
+    # If frames were processed, create the video
+    if len(frames) > 0:
+        # Define temporary output video filepath
+        output_video_filepath = os.path.join(video_temp_dir.name, "output_video.mp4")
+
+        # Define output video format and codec
+        f_height, f_width, _ = frames[0].shape
+        fourcc = cv2.VideoWriter_fourcc(*'avc1') # standard browser codec with mp4 files
+        out = cv2.VideoWriter(output_video_filepath, fourcc, fps, (f_width, f_height))
+
+        # Write frames in video
+        for frame in frames:
+            out.write(frame)
+
+        # Release output video
+        out.release()
+    
+        print(f"Current output video temporarily saved at: {output_video_filepath}")
+        return output_video_filepath
+    else: # if no frames returned, return empty video filepath
+        return None
+
 
 css = """
 #img-display-container {
@@ -212,9 +301,14 @@ with gr.Blocks(css=css) as demo:
     gr.Markdown(title)
     gr.Markdown(description)
 
-    # Input Row: Image input and effect selection
+    # Choice Row: Does the user want to process a video or an image
+    with gr.Row():
+        input_type = gr.Radio(choices=["Image", "Video"], label="Select Input Type", value="Image")
+
+    # Input Row: Image/Video input and main effect selection
     with gr.Row():
         image_input = gr.Image(label="Input Image", type="filepath")
+        video_input = gr.Video(label="Input Video", visible=False)
         checkbox_input = gr.CheckboxGroup(choices=list_of_effects, label="Apply Effects")
 
     # Effect-specific components (hidden by default) #TODO: Add new effect components here
@@ -222,14 +316,20 @@ with gr.Blocks(css=css) as demo:
         input_style = gr.Image(label="Input Style", type="pil", visible=False)
         slider_input = gr.Slider(0, 50, step=1, visible=False, label="Gaussian Blur Intensity (Slider)")
 
+    # Text Effect specific components (hidden by default, only shown when "Text-Based Effects" is selected in main effects)
     with gr.Row() as TEXT_ROW:
         text_specific_style_checkbox = gr.CheckboxGroup(choices=list_of_text_effects, label="Choose your text-specific effects", visible=False)
         text_style_transfer_text_box = gr.Textbox(lines=1, label="Enter what style you want:", placeholder="fire", visible=False)
         location_masking_text_box = gr.Textbox(lines=1, label="Enter what in your input image you want to process:", visible=False, placeholder="boat")
         style_masking_text_box = gr.Textbox(lines=1, label="Enter what style you want to mask:", visible=False, placeholder="fire")
 
+    # Start process row for images
     with gr.Row() as ADMIN_ROW:
-        start_button = gr.Button("Start Processing")
+        start_button = gr.Button("Start Processing Image")
+
+    # Start process row for videos (default: hidden)
+    with gr.Row(visible=False) as VIDEO_ADMIN_ROW:
+        video_start_button = gr.Button("Start Processing Video")
 
     def update_style_visibility(checkbox_values):
         """
@@ -287,7 +387,33 @@ with gr.Blocks(css=css) as demo:
         outputs=output_image
     )
 
+    # Output Row: Display processed video (hidden by default)
+    output_video = gr.Video(label="Output Video", visible=False, format='mp4')
+    video_start_button.click(
+        fn=apply_video_process,
+        inputs=[video_input, checkbox_input, input_style, slider_input, text_specific_style_checkbox, text_style_transfer_text_box, location_masking_text_box, style_masking_text_box],
+        outputs=output_video
+    )
+
+    # Switch between image and video input visibility
+    def toggle_input_type(selected_type):
+        """
+        Update the visibility of input related components based on selected input type.
+        """
+        if selected_type == "Image":
+            return [gr.Image(visible=True), gr.Video(visible=False), gr.Row(visible=True), gr.Row(visible=False), gr.Image(visible=True), gr.Video(visible=False)]
+        else:
+            return [gr.Image(visible=False), gr.Video(visible=True), gr.Row(visible=False), gr.Row(visible=True), gr.Image(visible=False), gr.Video(visible=True)]
+        
+    # Trigger visibility updates based on selected input type
+    input_type.change(
+        fn=toggle_input_type,
+        inputs=input_type,
+        outputs=[image_input, video_input, ADMIN_ROW, VIDEO_ADMIN_ROW, output_image, output_video]
+    )
+
 if __name__ == "__main__":
     demo.launch(show_error=True, show_api=False)
+    video_temp_dir.cleanup() # clean up temporary directory used for processed videos
 
 
