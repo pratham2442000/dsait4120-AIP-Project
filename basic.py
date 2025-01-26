@@ -238,7 +238,7 @@ class App(tk.Tk):
                     print(f"Performing Text Based Masked Style Transfer using text prompts: {style_text_prompt} and {mask_text_prompt} with edge smoothing = {edge_smoothing}")
                     mask = mask_extractor.perform_mask_extraction(file_path[0], mask_text_prompt)
                     processed_img = text_transfer_model.perform_transfer(img, style_text_prompt)
-                    processed_img = segmentation_style_transfer(img, processed_img, mask, edge_smoothing=edge_smoothing)
+                    processed_img = segmentation_style_transfer(img, processed_img, mask, edge_smoothing=5 if edge_smoothing else 0)
                 elif process_type == "Emoji-Based Text Mask Generation":
                     text_prompt = self.style_text_prompt_entry.get()
                     print(f"Performing Text-Prompt Emoji-Based Style Masking using text prompt: {text_prompt}")
