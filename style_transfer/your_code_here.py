@@ -134,6 +134,7 @@ def style_loss(input_features, style_features:List[Tensor], style_layers, style_
             # normalized Gram matrix for style image
             style_feat_activation = gram_matrix(style_features[0][layer])
         else:
+            # Mix all of the style features for multi-style transfer
             style_feats_per_layer = [feats[layer] for feats in style_features]
             style_mixer = StyleMixer(style_feats_per_layer, style_img_weights)
             style_feat_activation = style_mixer.mix()

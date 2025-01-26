@@ -112,7 +112,7 @@ def run_style_transfer(vgg_mean, vgg_std, content_img, style_imgs, num_steps, ra
     with torch.no_grad():
         optim_img.clamp_(0, 1)
 
-    return optim_img, target_gradient_img
+    return optim_img
 
 
 if __name__ == '__main__':
@@ -120,27 +120,20 @@ if __name__ == '__main__':
 
     device = 'cpu'  # NOTE: Make sure that if you use cuda that it also runs on CPU
     style_img_name1 = 'picasso.jpg'
-    style_img_name2 = 'starry_night.jpg'
+    style_img_name2 = 'munch.jpg'
     content_img_name = 'dog-big.jpg'
     img_size = 256  # '128', '256'
     print_iter = 50
 
     # Hyperparameters
     # Sets of hyperparameters that worked well for us
-    # NOTE: For debugging purposes, you can set num_steps to a lower number
-    if img_size == 128:
-        num_steps = 400
-        w_content = 2
-        w_style = 1e5
-        w_tv = 2e1
-        w_edge = 2e1
-    else:
-        num_steps = 600
-        w_style = 5e5
-        w_content = 1
-        w_tv = 2e1
-        w_edge = 2e1
-        style_img_weights=[0.5, 0.5]
+    num_steps = 200
+    w_style = 5e5
+    w_content = 1
+    w_tv = 2e1
+    w_edge = 2e1
+    style_img_weights=[0.5, 0.5]
+    channel_attention=False
 
     # Choose what feature maps to extract for the content and style loss
     # We use the ones as mentioned in Gatys et al. 2016
@@ -167,10 +160,10 @@ if __name__ == '__main__':
     output, target_gradient_img = run_style_transfer(
         vgg_mean, vgg_std, content_img, [style_img1, style_img2], num_steps=num_steps,
         random_init=True, w_style=w_style, w_content=w_content, w_tv=w_tv,
-        w_edge=w_edge, style_img_weights=style_img_weights, print_iter=print_iter, channel_attention=True)
+        w_edge=w_edge, style_img_weights=style_img_weights, print_iter=print_iter, channel_attention=channel_attention)
 
     file_name = f"{content_img_name.split('.')[0]}_to_{style_img_name1.split('.')[0]}"
-    output_name1 = f'{file_name} img_size-{img_size} num_steps-{num_steps} w_content-{w_content} w_style-{w_style} w_tv-{w_tv} w_edge-{w_edge} channel_att_both-True'
+    output_name1 = f'{file_name} img_size-{img_size} num_steps-{num_steps} w_content-{w_content} w_style-{w_style} w_tv-{w_tv} w_edge-{w_edge} channel_att-{channel_attention}'
     save_image(output, title=output_name1, out_folder=out_folder)
 
     # # Displaying the gradient images
