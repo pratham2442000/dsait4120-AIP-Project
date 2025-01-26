@@ -46,10 +46,11 @@ This script includes examples of:
 """
 
 # List of available MAIN effects
-list_of_effects = ["Convert Output to Grayscale", "Text-Based Effects", "Gaussian Blur", "Style Tranfer TODO"]
+list_of_effects = ["Convert Output to Grayscale", "Text-Based Effects", "Gaussian Blur", "Style Tranfer TODO", "Mixed Style Transfer"]
 text = list_of_effects[1]
 slider = list_of_effects[2]
 style = list_of_effects[3]
+mixed_style = list_of_effects[4]
 
 # List of available text effects (visible if text style is selected)
 list_of_text_effects = [
@@ -61,7 +62,7 @@ text_style_transfer = list_of_text_effects[0]
 text_location_masking = list_of_text_effects[1]
 text_style_masking = list_of_text_effects[2]
 
-def apply_image_process(image_filepath, checkbox_values, input_style=None, slider_value=None, text_checkbox_values=None, text_box=None, text_location_box=None, text_style_masking_box=None, text_masked_transfer_edge_smoothing=None, text_masked_style_strength=None):
+def apply_image_process(image_filepath, checkbox_values, input_style=None, slider_value=None, text_checkbox_values=None, text_box=None, text_location_box=None, text_style_masking_box=None, text_masked_transfer_edge_smoothing=None, text_masked_style_strength=None, no_style_images=None):
     """
     Apply the selected image processing effects.
 
@@ -73,7 +74,8 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
         text_checkbox_values (list, optional): Selected text effects
         text_box (str, optional): Selected text style
         text_location_box (str, optional): Selected text mask
-        text_style_masking_box (str, optional): Selected text style mask
+        text_style_masking_box (str, optional): Selected text style
+        no_style_images (int, optional): Selected number of style images.
         AND MORE...
     Returns:
         PIL.Image: Processed output image in "L" or "RGB" format
@@ -173,6 +175,9 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
 
         else: # current text options are valid
             return None
+
+    # elif list_of_effects[4] in checkbox_values: # if Mixed Style Transfer is selected
+
         
     else: # if text-based is not selected
         if not image:
@@ -317,6 +322,7 @@ with gr.Blocks(css=css) as demo:
     with gr.Row() as THIS_ROW:
         input_style = gr.Image(label="Input Style", type="pil", visible=False)
         slider_input = gr.Slider(0, 50, step=1, visible=False, label="Gaussian Blur Intensity (Slider)")
+        style_image_number = gr.Slider(minimum=1, maximum=10, step=1, value=1, visible=False, label="Number of Style Images")
 
     # Text Effect specific components (hidden by default, only shown when "Text-Based Effects" is selected in main effects)
     with gr.Row() as TEXT_ROW:
@@ -328,6 +334,9 @@ with gr.Blocks(css=css) as demo:
     with gr.Row() as TEXT_OPTIONS_ROW:
         text_masked_transfer_edge_smoothing = gr.Slider(0, 20, value=5, step=1, visible=False, label="Mask Edge Smoothing (Slider)")
         text_masked_style_strength = gr.Slider(0, 10, step=0.25, value=1.5, visible=False, label="Masked Style Strength (Slider)")
+
+    with gr.Row() as STYLE_MIXING_ROW:
+        style_images = [gr.Image(label=f"Style Image {i + 1}", sources=["upload", "clipboard"], visible=(i==0)) for i in range(10)]
 
     # Start process row for images
     with gr.Row() as ADMIN_ROW:
@@ -347,7 +356,9 @@ with gr.Blocks(css=css) as demo:
             (text, gr.CheckboxGroup),
             (slider, gr.Slider),
             (text, gr.Row),
-            (text, gr.Row)
+            (text, gr.Row),
+            (mixed_style, gr.Number),
+            (mixed_style, gr.Row)
         ]
 
         re_set = [
@@ -361,7 +372,7 @@ with gr.Blocks(css=css) as demo:
     checkbox_input.change(
         fn=update_style_visibility,
         inputs=checkbox_input,
-        outputs=[input_style, text_specific_style_checkbox, slider_input, TEXT_ROW, TEXT_OPTIONS_ROW],
+        outputs=[input_style, text_specific_style_checkbox, slider_input, TEXT_ROW, TEXT_OPTIONS_ROW, style_image_number, STYLE_MIXING_ROW],
     )
 
     def update_text_style_visibility(checkbox_values):
@@ -385,7 +396,25 @@ with gr.Blocks(css=css) as demo:
         ]
 
         return re_set
-    
+
+    def show_multiple_style_image_components(num):
+        component_mapping = [
+            (mixed_style, gr.Image)
+            for _ in range(10)
+        ]
+        re_set = [
+            component_class(visible=(i < num))
+            for i, (condition_list, component_class) in enumerate(component_mapping)
+        ]
+        return re_set
+
+    # Trigger visibility of style images based on selected effects
+    style_image_number.change(
+        fn=show_multiple_style_image_components,
+        inputs=[style_image_number],
+        outputs=style_images
+    )
+
     # Trigger visibility updates based on selected effects
     text_specific_style_checkbox.change(
         fn=update_text_style_visibility,
@@ -397,7 +426,7 @@ with gr.Blocks(css=css) as demo:
     output_image = gr.Image(label="Output Image", type="pil")
     start_button.click(
         fn=apply_image_process,
-        inputs=[image_input, checkbox_input, input_style, slider_input, text_specific_style_checkbox, text_style_transfer_text_box, location_masking_text_box, style_masking_text_box, text_masked_transfer_edge_smoothing, text_masked_style_strength],
+        inputs=[image_input, checkbox_input, input_style, slider_input, text_specific_style_checkbox, text_style_transfer_text_box, location_masking_text_box, style_masking_text_box, text_masked_transfer_edge_smoothing, text_masked_style_strength, style_image_number],
         outputs=output_image
     )
 
