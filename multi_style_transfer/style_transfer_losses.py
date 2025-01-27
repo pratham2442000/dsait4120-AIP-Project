@@ -1,10 +1,12 @@
+import copy
+
 import torch
 import torch.optim as optim
 from typing import List
 from torch import Tensor
 from multi_style_transfer.helper_functions import *
 from multi_style_transfer.ChannelAttention import ChannelAttention
-from multi_style_transfer.StyleMixer import StyleMixer
+from multi_style_transfer.StyleMixer import StyleMixer, channel_norm
 
 
 # WARNING: Do not import any other libraries or files
@@ -31,7 +33,7 @@ def normalize(img, mean, std):
     return img
 
 
-def content_loss(input_features, content_features, content_layers, channel_attention=False):
+def content_loss(input_features, content_features, content_layers):
     """ Calculates the content loss as in Gatys et al. 2016.
 
     # Parameters:
@@ -55,11 +57,7 @@ def content_loss(input_features, content_features, content_layers, channel_atten
 
     for layer in content_layers:
         input_feat_activation = input_features[layer]
-
-        if channel_attention:
-            content_feat_activation = ChannelAttention(content_features[layer].shape[1])(content_features[layer])
-        else:
-            content_feat_activation = content_features[layer]
+        content_feat_activation = content_features[layer].detach()
 
         # Compute Mean Squared Error between the input feature activations and the content feature activations
         mse_loss = torch.nn.MSELoss(reduction='mean')
