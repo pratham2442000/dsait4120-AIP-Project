@@ -2,9 +2,9 @@ import torch
 import torch.optim as optim
 from typing import List
 from torch import Tensor
-from style_transfer.helper_functions import *
-from style_transfer.ChannelAttention import ChannelAttention
-from style_transfer.StyleMixer import StyleMixer
+from multi_style_transfer.helper_functions import *
+from multi_style_transfer.ChannelAttention import ChannelAttention
+from multi_style_transfer.StyleMixer import StyleMixer
 
 
 # WARNING: Do not import any other libraries or files
@@ -102,7 +102,7 @@ def gram_matrix(x):
     return x
 
 
-def style_loss(input_features, style_features:List[Tensor], style_layers, style_img_weights):
+def style_loss(input_features, style_features:List[Tensor], style_layers, style_img_weight):
     """ Calculates the style loss as in Gatys et al. 2016.
 
     # Parameters:
@@ -136,7 +136,7 @@ def style_loss(input_features, style_features:List[Tensor], style_layers, style_
         else:
             # Mix all of the style features for multi-style transfer
             style_feats_per_layer = [feats[layer] for feats in style_features]
-            style_mixer = StyleMixer(style_feats_per_layer, style_img_weights)
+            style_mixer = StyleMixer(style_feats_per_layer, style_img_weight)
             style_feat_activation = style_mixer.mix()
             style_feat_activation = gram_matrix(style_feat_activation)
 

@@ -12,6 +12,7 @@ from text.TextMaskExtractor import TextMaskExtractor
 from text.EmojiMaskExtractor import EmojiMaskExtractor
 from segmentation_style_transfer import segmentation_style_transfer
 from emoji_segmentation_style_transfer import _merge_content_style_segmentation_masks, emoji_segmentation_style_transfer
+from multi_style_transfer.run_style_transfer import run_multi_style_transfer
 
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
@@ -62,7 +63,7 @@ text_style_transfer = list_of_text_effects[0]
 text_location_masking = list_of_text_effects[1]
 text_style_masking = list_of_text_effects[2]
 
-def apply_image_process(image_filepath, checkbox_values, input_style=None, slider_value=None, text_checkbox_values=None, text_box=None, text_location_box=None, text_style_masking_box=None, text_masked_transfer_edge_smoothing=None, text_masked_style_strength=None, style_image1=None, style_image2=None):
+def apply_image_process(image_filepath, checkbox_values, input_style=None, slider_value=None, text_checkbox_values=None, text_box=None, text_location_box=None, text_style_masking_box=None, text_masked_transfer_edge_smoothing=None, text_masked_style_strength=None, style_img_weight=None, style_image1=None, style_image2=None):
     """
     Apply the selected image processing effects.
 
@@ -176,9 +177,35 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
         else: # current text options are valid
             return None
 
-    # elif list_of_effects[4] in checkbox_values: # if Mixed Style Transfer is selected
+    elif list_of_effects[4] in checkbox_values:
 
-        
+        # Define the channel-wise mean and standard deviation used for VGG training
+        vgg_mean = torch.tensor([0.485, 0.456, 0.406]).to(device)
+        vgg_std = torch.tensor([0.229, 0.224, 0.225]).to(device)
+
+        # Define hyperparameters with which to run the (multi-)style transfer
+        num_steps = 200
+        random_init = False
+        w_style = 5e5
+        w_content = 1
+        w_tv = 2e1
+        w_edge = 2e1
+        channel_attention = True # whether to apply channel attention when computing the content loss
+
+        if image and style_image1 and style_image2 and style_img_weight:
+            # With 2 style images we can have multi-style transfer
+            style1 = Image.open(style_image1)
+            style2 = Image.open(style_image2)
+            style_weight = style_img_weight
+            output_image = run_multi_style_transfer(vgg_mean, vgg_std, image, style1, style2,
+                                                    num_steps=num_steps, random_init=random_init, w_style=w_style,
+                                                    w_content=w_content, w_tv=w_tv, w_edge=w_edge,
+                                                    channel_attention=channel_attention, style_img_weight=style_weight)
+        else:
+            # For now return None
+            return None
+
+
     else: # if text-based is not selected
         if not image:
             return None
@@ -336,8 +363,8 @@ with gr.Blocks(css=css) as demo:
         text_masked_style_strength = gr.Slider(0, 10, step=0.25, value=1.5, visible=False, label="Masked Style Strength (Slider)")
 
     with gr.Row() as STYLE_MIXING_ROW:
-        style_image1 = gr.Image(label=f"Style Image 1", visible=False)
-        style_image2 = gr.Image(label=f"Style Image 1", visible=False)
+        style_image1 = gr.Image(label=f"Style Image 1", type="filepath", visible=False)
+        style_image2 = gr.Image(label=f"Style Image 1", type="filepath", visible=False)
 
     # Start process row for images
     with gr.Row() as ADMIN_ROW:
@@ -374,7 +401,8 @@ with gr.Blocks(css=css) as demo:
     checkbox_input.change(
         fn=update_style_visibility,
         inputs=checkbox_input,
-        outputs=[input_style, text_specific_style_checkbox, slider_input, TEXT_ROW, TEXT_OPTIONS_ROW, style_image_weight, style_image1, style_image2],
+        outputs=[input_style, text_specific_style_checkbox, slider_input, TEXT_ROW, TEXT_OPTIONS_ROW, style_image_weight,
+                 style_image1, style_image2],
     )
 
     def update_text_style_visibility(checkbox_values):

@@ -10,24 +10,19 @@ def channel_norm(tensor, mean, std):
 
 
 class StyleMixer():
-    def __init__(self, style_feat_list:List[Tensor], style_feat_weights:List[float]):
+    def __init__(self, style_feat_list:List[Tensor], style_feat_weight:float):
         """"
         Fuses multiple style images in order to obtain a style-mixed output.
         @param style_feat_list: Contains all style image features to fuse. The image features are stored in a tensor of
             shape [B, C, H, W]
-        @param style_feat_weights: List of weights for each style image. Images with a higher weight will have a higher
+        @param style_feat_weight: List of weights for each style image. Images with a higher weight will have a higher
         style contribution to the final style.
         """
 
         self.style_feat_list = style_feat_list
 
         # Ensure that the weights sum to 1
-        if sum(style_feat_weights) != 1:
-            self.style_feat_weights = min_max_scaling(style_feat_weights)
-        else:
-            self.style_feat_weights = style_feat_weights
-
-        assert sum(style_feat_weights) == 1
+        self.style_feat_weights = [style_feat_weight, 1 - style_feat_weight]
 
     def mix(self):
         # Compute channel-wise means and standard deviations
@@ -40,8 +35,7 @@ class StyleMixer():
             normalized_feats.append(channel_norm(self.style_feat_list[i], means[i], stds[i]))
 
         # Take a random style feature into account every run
-        # index = randrange(len(self.style_feat_list))
-        index = self.style_feat_weights.index(max(self.style_feat_weights))
+        index = randrange(0, 2)
 
         gamma_mix = cat([x * weight for x, weight in zip(stds, self.style_feat_weights)], dim=0)
         beta_mix = cat([x * weight for x, weight in zip(means, self.style_feat_weights)], dim=0)

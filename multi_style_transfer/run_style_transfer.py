@@ -2,12 +2,12 @@ import os
 import torch
 import torch.optim as optim
 
-from style_transfer.helper_functions import *
-from style_transfer.your_code_here import *
+from multi_style_transfer.helper_functions import *
+from multi_style_transfer.style_transfer_losses import *
 
 
-def run_style_transfer(vgg_mean, vgg_std, content_img, style_imgs, num_steps, random_init, w_style, w_content, w_tv,
-                       w_edge, style_img_weights, print_iter=50, channel_attention=False):
+def run_multi_style_transfer(vgg_mean, vgg_std, content_img, style_img1, style_img2, num_steps, random_init, w_style, w_content, w_tv,
+                       w_edge, style_img_weight, print_iter=50, channel_attention=False):
     """ Neural Style Transfer optmization procedure for a single style image.
 
     # Parameters:
@@ -27,11 +27,16 @@ def run_style_transfer(vgg_mean, vgg_std, content_img, style_imgs, num_steps, ra
     # Returns the style-transferred image
     """
 
+    # Choose what feature maps to extract for the content and style loss
+    # We use the ones as mentioned in Gatys et al. 2016
+    content_layers = ['conv4_2']
+    style_layers = ['conv1_1', 'conv2_1', 'conv3_1', 'conv4_1', 'conv5_1']
+
     # Initialize Model
-    model = Vgg19(content_layers, style_layers, device)
+    model = Vgg19(content_layers, style_layers, "cpu")
 
     # TODO: 1. Normalize Input images
-    normed_style_imgs = [normalize(img, vgg_mean, vgg_std) for img in style_imgs]
+    normed_style_imgs = [normalize(style_img1, vgg_mean, vgg_std), normalize(style_img2, vgg_mean, vgg_std)]
     normed_content_img = normalize(content_img, vgg_mean, vgg_std)
 
     if w_edge > 0:
@@ -79,7 +84,7 @@ def run_style_transfer(vgg_mean, vgg_std, content_img, style_imgs, num_steps, ra
             # TODO: 3. Calculate the style loss
             s_loss = 0
             if w_style > 0:
-                s_loss = w_style * style_loss(input_features, style_features, style_layers, style_img_weights)
+                s_loss = w_style * style_loss(input_features, style_features, style_layers, style_img_weight)
 
             # TODO: 4. Calculate the total variation loss
             tv_loss = 0
@@ -135,13 +140,10 @@ if __name__ == '__main__':
     style_img_weights=[0.5, 0.5]
     channel_attention=False
 
-    # Choose what feature maps to extract for the content and style loss
-    # We use the ones as mentioned in Gatys et al. 2016
-    content_layers = ['conv4_2']
-    style_layers = ['conv1_1', 'conv2_1', 'conv3_1', 'conv4_1', 'conv5_1']
+
 
     # Paths
-    out_folder = 'style_transfer/outputs'
+    out_folder = 'multi_style_transfer/outputs'
     style_img_path1 = os.path.join('data/style_imgs', style_img_name1)
     style_img_path2 = os.path.join('data/style_imgs', style_img_name2)
     content_img_path = os.path.join('data/content_imgs', content_img_name)
@@ -157,8 +159,8 @@ if __name__ == '__main__':
     vgg_std = torch.tensor([0.229, 0.224, 0.225]).to(device)
 
     # Image optimization
-    output, target_gradient_img = run_style_transfer(
-        vgg_mean, vgg_std, content_img, [style_img1, style_img2], num_steps=num_steps,
+    output, target_gradient_img = run_multi_style_transfer(
+        vgg_mean, vgg_std, content_img, style_img1, style_img2, num_steps=num_steps,
         random_init=True, w_style=w_style, w_content=w_content, w_tv=w_tv,
         w_edge=w_edge, style_img_weights=style_img_weights, print_iter=print_iter, channel_attention=channel_attention)
 
