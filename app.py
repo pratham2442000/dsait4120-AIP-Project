@@ -194,8 +194,10 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
 
         if image and style_image1 and style_image2 and style_img_weight:
             # With 2 style images we can have multi-style transfer
+
             style1 = Image.open(style_image1)
             style2 = Image.open(style_image2)
+
             style_weight = style_img_weight
             output_image = run_multi_style_transfer(vgg_mean, vgg_std, image, style1, style2,
                                                     num_steps=num_steps, random_init=random_init, w_style=w_style,
@@ -404,6 +406,12 @@ with gr.Blocks(css=css) as demo:
         outputs=[input_style, text_specific_style_checkbox, slider_input, TEXT_ROW, TEXT_OPTIONS_ROW, style_image_weight,
                  style_image1, style_image2],
     )
+
+    def update_start_button_text(button, wait=False, process="process"):
+        if wait:
+            button.update(label=f"Please wait until {process} is finished. This can last a few minutes.")
+        else:
+            button.update(label="Start Processing Image")
 
     def update_text_style_visibility(checkbox_values):
         """

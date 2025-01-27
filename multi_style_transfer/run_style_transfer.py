@@ -5,6 +5,13 @@ import torch.optim as optim
 from multi_style_transfer.helper_functions import *
 from multi_style_transfer.style_transfer_losses import *
 
+def PIL_to_tensor(image):
+    """"
+    Transform a PIL image to a Tensor.
+    """
+    img = transforms.ToTensor()(image)
+    img = img.unsqueeze(0)
+    return img
 
 def run_multi_style_transfer(vgg_mean, vgg_std, content_img, style_img1, style_img2, num_steps, random_init, w_style, w_content, w_tv,
                        w_edge, style_img_weight, print_iter=50, channel_attention=False):
@@ -26,14 +33,19 @@ def run_multi_style_transfer(vgg_mean, vgg_std, content_img, style_img1, style_i
 
     # Returns the style-transferred image
     """
+    device = "cpu"
 
     # Choose what feature maps to extract for the content and style loss
     # We use the ones as mentioned in Gatys et al. 2016
     content_layers = ['conv4_2']
     style_layers = ['conv1_1', 'conv2_1', 'conv3_1', 'conv4_1', 'conv5_1']
 
+    content_img = PIL_to_tensor(content_img)
+    style_img1 = PIL_to_tensor(style_img1)
+    style_img2 = PIL_to_tensor(style_img2)
+
     # Initialize Model
-    model = Vgg19(content_layers, style_layers, "cpu")
+    model = Vgg19(content_layers, style_layers, device)
 
     # TODO: 1. Normalize Input images
     normed_style_imgs = [normalize(style_img1, vgg_mean, vgg_std), normalize(style_img2, vgg_mean, vgg_std)]
@@ -116,6 +128,9 @@ def run_multi_style_transfer(vgg_mean, vgg_std, content_img, style_img1, style_i
     # Final clamping
     with torch.no_grad():
         optim_img.clamp_(0, 1)
+
+    optim_img = optim_img.squeeze(0)
+    optim_img = transforms.ToPILImage()(optim_img)
 
     return optim_img
 
