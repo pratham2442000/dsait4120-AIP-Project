@@ -184,7 +184,7 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
         vgg_std = torch.tensor([0.229, 0.224, 0.225]).to(device)
 
         # Define hyperparameters with which to run the (multi-)style transfer
-        num_steps = 200
+        num_steps = 400
         random_init = False
         w_style = 5e5
         w_content = 1
