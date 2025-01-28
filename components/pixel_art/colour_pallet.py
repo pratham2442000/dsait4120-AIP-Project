@@ -1,7 +1,7 @@
 import json
 from PIL import Image
 import numpy as np
-from components.pixel_art.util import hex_to_rgb
+from components.pixel_art.util import hex_to_rgb, knn_smoothing
 
 
 class ColourPalette:
@@ -32,6 +32,14 @@ class ColourPalette:
             self.palette = [hex_to_rgb(color) for color in self.palette_list[palette_number]]
         except IndexError:
             raise IndexError(f"Palette number {palette_number} is out of range.")
+
+    def set_palette_from_image(self, image, num_colors=10):
+        """Sets the current palette from an image."""
+        if not isinstance(image, np.ndarray):
+            image = np.asarray(image)
+        arr = knn_smoothing(image, num_colors)
+        self.palette = arr.tolist()
+
 
     def _create_image(self, size, interpolate=False):
         """
