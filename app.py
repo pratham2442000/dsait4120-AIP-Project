@@ -13,6 +13,7 @@ from text.EmojiMaskExtractor import EmojiMaskExtractor
 from segmentation_style_transfer import segmentation_style_transfer
 from emoji_segmentation_style_transfer import _merge_content_style_segmentation_masks, emoji_segmentation_style_transfer
 from multi_style_transfer.run_style_transfer import run_multi_style_transfer
+from color_palette.ColorPaletteTransfer import ColorPaletteTransfer
 
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
@@ -47,11 +48,12 @@ This script includes examples of:
 """
 
 # List of available MAIN effects
-list_of_effects = ["Convert Output to Grayscale", "Text-Based Effects", "Gaussian Blur", "Style Tranfer TODO", "Mixed Style Transfer"]
+list_of_effects = ["Convert Output to Grayscale", "Text-Based Effects", "Gaussian Blur", "Style Tranfer TODO", "Mixed Style Transfer", "Color Palette Transfer"]
 text = list_of_effects[1]
 slider = list_of_effects[2]
 style = list_of_effects[3]
 mixed_style = list_of_effects[4]
+color_palette = list_of_effects[5]
 
 # List of available text effects (visible if text style is selected)
 list_of_text_effects = [
@@ -207,6 +209,14 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
             # For now return None
             return None
 
+    elif list_of_effects[5] in checkbox_values:
+
+        color_palette_transfer = ColorPaletteTransfer()
+        if image_filepath and input_style:
+            print(input_style)
+            output_image = color_palette_transfer.color_transfer_pipeline(image_filepath, input_style)
+        else:
+            return None
 
     else: # if text-based is not selected
         if not image:
@@ -382,18 +392,18 @@ with gr.Blocks(css=css) as demo:
         #TODO: Add new effect components here.
         """
         component_mapping = [
-            (style, gr.Image),
-            (text, gr.CheckboxGroup),
-            (slider, gr.Slider),
-            (text, gr.Row),
-            (text, gr.Row),
-            (mixed_style, gr.Number),
-            (mixed_style, gr.Image),
-            (mixed_style, gr.Image),
+            ([style, color_palette], gr.Image),
+            ([text], gr.CheckboxGroup),
+            ([slider], gr.Slider),
+            ([text], gr.Row),
+            ([text], gr.Row),
+            ([mixed_style], gr.Number),
+            ([mixed_style], gr.Image),
+            ([mixed_style], gr.Image),
         ]
 
         re_set = [
-            component_class(visible=(condition_list in checkbox_values))
+            component_class(visible=(any(elem in checkbox_values for elem in condition_list)))
             for condition_list, component_class in component_mapping
         ]
         return re_set

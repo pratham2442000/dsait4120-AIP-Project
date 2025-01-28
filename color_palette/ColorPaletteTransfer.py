@@ -33,7 +33,7 @@ class ColorPaletteTransfer():
 
         # Ensure that the input images are in RGB format
         source_img = transforms.ToTensor()(Image.open(source_img_filepath).convert('RGB'))
-        target_img = transforms.ToTensor()(Image.open(target_img_filepath).convert('RGB'))
+        target_img = transforms.ToTensor()(target_img_filepath.convert('RGB'))
 
         # Pre-process the source and target images
         source_img = torch.clamp(source_img, min=1e-6, max=1.0)
@@ -140,11 +140,3 @@ class ColorPaletteTransfer():
         """
         result = img.reshape(new_shape[1], new_shape[2], 3)
         return result.permute(2, 0, 1)
-
-color_palette = ColorPaletteTransfer()
-
-target_img_path = '../data/style_imgs/mondrian_small.jpg'
-source_img_path = '../data/content_imgs/woman.jpg'
-
-output = color_palette.color_transfer_pipeline(source_img_path, target_img_path)
-output.save('out.png')
