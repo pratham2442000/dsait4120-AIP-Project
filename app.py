@@ -213,7 +213,6 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
 
         color_palette_transfer = ColorPaletteTransfer()
         if image_filepath and input_style:
-            print(input_style)
             output_image = color_palette_transfer.color_transfer_pipeline(image_filepath, input_style)
         else:
             return None
