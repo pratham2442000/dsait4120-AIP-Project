@@ -16,7 +16,7 @@ $ pip install -r requirements.txt
 
 ### Download/Unzip Model files
 
-1. Go to (model zip file)[https://drive.google.com/file/d/1HLxFaeMXduE6tWcNpbJfdHFTO2dy88Bn/view?usp=sharing] and download the file.
+1. Go to [model zip file](https://drive.google.com/file/d/1HLxFaeMXduE6tWcNpbJfdHFTO2dy88Bn/view?usp=sharing) and download the file.
 2. Unzip file and move models into `text/subnetworks/checkpoints/`.
 
 #### Final `text/` directory should look like:
