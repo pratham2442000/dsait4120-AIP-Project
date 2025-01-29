@@ -5,6 +5,7 @@ import torch
 import cv2
 import os
 import tempfile
+import math
 
 # Set up text related imports and models
 from text.FastTextTransfer import FastTextStyleTransfer
@@ -61,7 +62,7 @@ text_style_transfer = list_of_text_effects[0]
 text_location_masking = list_of_text_effects[1]
 text_style_masking = list_of_text_effects[2]
 
-def apply_image_process(image_filepath, checkbox_values, input_style=None, slider_value=None, text_checkbox_values=None, text_box=None, text_location_box=None, text_style_masking_box=None, text_masked_transfer_edge_smoothing=None, text_masked_style_strength=None):
+def apply_image_process(image_filepath, checkbox_values, input_style=None, slider_value=None, text_checkbox_values=None, text_box=None, text_location_box=None, text_style_masking_box=None, text_masked_transfer_edge_smoothing=None, text_emoji_blur_strength=None, text_emoji_step_size=None, text_masked_style_strength=None):
     """
     Apply the selected image processing effects.
 
@@ -74,6 +75,10 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
         text_box (str, optional): Selected text style
         text_location_box (str, optional): Selected text mask
         text_style_masking_box (str, optional): Selected text style mask
+        text_masked_transfer_edge_smoothing (int, optional): how much to smooth the edges of the content mask
+        text_emoji_blur_strength (int, optional):  how much to allow the style mask to escape the content mask
+        text_emoji_step_size (float, optional): how often to apply the style mask
+        text_masked_style_strength (float, optional): how strong the style should be applied
         AND MORE...
     Returns:
         PIL.Image: Processed output image in "L" or "RGB" format
@@ -95,6 +100,8 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
             style_transfer_prompt =  text_box
             content_mask_prompt = text_location_box
             style_mask_prompt = text_style_masking_box
+            blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 95
+            step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0.5
             style_strength = text_masked_style_strength if text_masked_style_strength else 1.5
 
             if not style_transfer_prompt or not content_mask_prompt or not style_mask_prompt:
@@ -104,7 +111,7 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
             mask = mask_extractor.perform_mask_extraction(image_filepath, content_mask_prompt)
             emoji_mask = emoji_mask_extractor.perform_emoji_mask_extraction(style_mask_prompt)
             processed_img = text_transfer_model.perform_transfer(image, style_transfer_prompt)
-            output_image = emoji_segmentation_style_transfer(image, processed_img, mask, emoji_mask, style_strength=style_strength)
+            output_image = emoji_segmentation_style_transfer(image, processed_img, mask, emoji_mask, blur_strength=blur_strength, step_size_multiplier=step_size_multiplier, style_strength=style_strength)
 
         elif image and list_of_text_effects[0] in text_checkbox_values and list_of_text_effects[1] in text_checkbox_values and list_of_text_effects[2] not in text_checkbox_values:
             # We have an input image, want to do style transfer, have a content mask prompt, and don't have a style mask prompt
@@ -120,6 +127,24 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
             mask = mask_extractor.perform_mask_extraction(image_filepath, content_mask_prompt)
             processed_img = text_transfer_model.perform_transfer(image, style_transfer_prompt)
             output_image = segmentation_style_transfer(image, processed_img, mask, edge_smoothing=edge_smoothing)
+
+        elif image and list_of_text_effects[0] in text_checkbox_values and list_of_text_effects[1] not in text_checkbox_values and list_of_text_effects[2] in text_checkbox_values:
+            # We have an input image, want to do style transfer, don't have a content mask prompt, and have a style mask prompt
+            # Do content masked style transfer!
+            style_transfer_prompt =  text_box
+            style_mask_prompt = text_style_masking_box
+            blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 95
+            step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0.5
+            style_strength = text_masked_style_strength if text_masked_style_strength else 1.5
+
+            if not style_transfer_prompt or not style_mask_prompt:
+                # Ensure prompts are complete
+                return None
+            
+            emoji_mask = emoji_mask_extractor.perform_emoji_mask_extraction(style_mask_prompt)
+            processed_img = text_transfer_model.perform_transfer(image, style_transfer_prompt)
+            mask = np.ones_like(processed_img)[:, :, 0]
+            output_image = emoji_segmentation_style_transfer(image, processed_img, mask, emoji_mask, blur_strength=blur_strength, step_size_multiplier=step_size_multiplier, style_strength=style_strength)
 
         elif image and list_of_text_effects[0] in text_checkbox_values and list_of_text_effects[1] not in text_checkbox_values and list_of_text_effects[2] not in text_checkbox_values:
             # We have an input image, want to do style transfer, don't have a content mask prompt, and don't have a style mask prompt
@@ -161,6 +186,8 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
             # Create the emoji/location merged mask!
             content_mask_prompt = text_location_box
             style_mask_prompt = text_style_masking_box
+            blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 95
+            step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0.5
 
             if not content_mask_prompt or not style_mask_prompt:
                 # Ensure prompts are complete
@@ -168,7 +195,7 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
             
             mask = mask_extractor.perform_mask_extraction(image_filepath, content_mask_prompt)
             emoji_mask = emoji_mask_extractor.perform_emoji_mask_extraction(style_mask_prompt)
-            merged_mask = _merge_content_style_segmentation_masks(mask, emoji_mask)
+            merged_mask = _merge_content_style_segmentation_masks(mask, emoji_mask, blur_strength=blur_strength, step_size_multiplier=step_size_multiplier)
             output_image = Image.fromarray((merged_mask*255).astype(np.uint8)).convert("L")
 
         else: # current text options are valid
@@ -199,19 +226,25 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
         
     return output_image
 
-def apply_video_process(video_filepath, checkbox_values, input_style=None, slider_value=None, text_checkbox_values=None, text_box=None, text_location_box=None, text_style_masking_box=None, text_masked_transfer_edge_smoothing=None, text_masked_style_strength=None):
+def apply_video_process(video_filepath, checkbox_values, slowmo_slider_input=None, interpolation_slider_input=None, input_style=None, slider_value=None, text_checkbox_values=None, text_box=None, text_location_box=None, text_style_masking_box=None, text_masked_transfer_edge_smoothing=None, text_emoji_blur_strength=None, text_emoji_step_size=None, text_masked_style_strength=None):
     """
     Apply the selected image processing effects on a video. Save the video in a temporary directory.
 
     Args:
         video_filepath (gr.Video): Input video filepath.
         checkbox_values (list): Selected main effects.
+        slowmo_slider_input (float, optional): Multiplier to adjust the speed of the video
+        interpolation_slider_input (int, optional): How many cross-dissolved interpolation frames to put between real frames in video
         input_style (PIL.Image, optional): Style image.
         slider_value (float, optional): Slider value for gaussian blur intensity.
         text_checkbox_values (list, optional): Selected text effects
         text_box (str, optional): Selected text style
         text_location_box (str, optional): Selected text mask
         text_style_masking_box (str, optional): Selected text style mask
+        text_masked_transfer_edge_smoothing (int, optional): how much to smooth the edges of the content mask
+        text_emoji_blur_strength (int, optional):  how much to allow the style mask to escape the content mask
+        text_emoji_step_size (float, optional): how often to apply the style mask
+        text_masked_style_strength (float, optional): how strong the style should be applied
         AND MORE...
     Returns:
         output_video_filepath (str): Processed output video filepath
@@ -238,7 +271,7 @@ def apply_video_process(video_filepath, checkbox_values, input_style=None, slide
             cv2.imwrite(frame_filename, frame)
 
             # Apply image processing to each frame
-            processed_frame = apply_image_process(frame_filename, checkbox_values, input_style, slider_value, text_checkbox_values, text_box, text_location_box, text_style_masking_box, text_masked_transfer_edge_smoothing, text_masked_style_strength)
+            processed_frame = apply_image_process(frame_filename, checkbox_values, input_style, slider_value, text_checkbox_values, text_box, text_location_box, text_style_masking_box, text_masked_transfer_edge_smoothing, text_emoji_blur_strength, text_emoji_step_size, text_masked_style_strength)
 
             # Convert PIL image to numpy array BGR format for video saving later
             if processed_frame.mode == 'RGB':
@@ -261,16 +294,40 @@ def apply_video_process(video_filepath, checkbox_values, input_style=None, slide
 
     # If frames were processed, create the video
     if len(frames) > 0:
+        number_of_interpolations = interpolation_slider_input # how many interpolation frames to put between real frames
+        if number_of_interpolations:
+            # Use cross-dissolved interpolation frames to smooth differences between frames
+            final_frames = [frames[0]] # handle single frame case
+            if len(frames) > 1:
+                for frame in frames[1:]: # for every subsequent frame
+                    # Calculate and add the interpolated frames
+                    prev_frame = final_frames[-1]
+                    for i in range(number_of_interpolations):
+                        # Calculate how much to weigh new frame
+                        alpha = (i+1) / (number_of_interpolations + 1) # = 0.25, 0.5, 0.75 for #=3; 0.33, 0.67 for #=2
+
+                        # Create the interpolated frame and add it to the frame list
+                        interpolated = cv2.addWeighted(prev_frame, 1 - alpha, frame, alpha, 0)
+                        final_frames.append(interpolated)
+                    # Add the actual next frame to the list
+                    final_frames.append(frame)
+        else:
+            final_frames = frames
+
         # Define temporary output video filepath
         output_video_filepath = os.path.join(video_temp_dir.name, "output_video.mp4")
 
         # Define output video format and codec
         f_height, f_width, _ = frames[0].shape
         fourcc = cv2.VideoWriter_fourcc(*'avc1') # standard browser codec with mp4 files
-        out = cv2.VideoWriter(output_video_filepath, fourcc, fps, (f_width, f_height))
+        # Set the framerate correctly according to the number of interpolation frames!
+        new_fps = fps if not number_of_interpolations else fps*(number_of_interpolations+1)
+        if slowmo_slider_input:
+            new_fps = math.floor(new_fps * slowmo_slider_input)
+        out = cv2.VideoWriter(output_video_filepath, fourcc, new_fps, (f_width, f_height))
 
         # Write frames in video
-        for frame in frames:
+        for frame in final_frames:
             out.write(frame)
 
         # Release output video
@@ -327,7 +384,13 @@ with gr.Blocks(css=css) as demo:
 
     with gr.Row() as TEXT_OPTIONS_ROW:
         text_masked_transfer_edge_smoothing = gr.Slider(0, 20, value=5, step=1, visible=False, label="Mask Edge Smoothing (Slider)")
+        text_emoji_blur_strength = gr.Slider(0, 200, value=95, step=5, visible=False, label="Content Mask Edge Blur Strength (Slider)")
+        text_emoji_step_size = gr.Slider(0.1, 2.5, value=0.5, step=0.1, visible=False, label="Style Mask Step Size (Slider)")
         text_masked_style_strength = gr.Slider(0, 10, step=0.25, value=1.5, visible=False, label="Masked Style Strength (Slider)")
+
+    with gr.Row(visible=False) as VIDEO_OPTIONS_ROW:
+        slowmo_slider_input = gr.Slider(0.1, 2, value=1, step=0.1, label="Speed Multiplier (Slider)")
+        interpolation_slider_input = gr.Slider(0, 5, step=1, label="Number of Interpolation Frames to Insert (Slider)")
 
     # Start process row for images
     with gr.Row() as ADMIN_ROW:
@@ -381,7 +444,9 @@ with gr.Blocks(css=css) as demo:
         # Handle custom sliders for specific text settings
         re_set += [
             gr.Slider(visible=(True if text_style_transfer in checkbox_values and text_location_masking in checkbox_values and text_style_masking not in checkbox_values else False)),
-            gr.Slider(visible=(True if text_style_transfer in checkbox_values and text_location_masking in checkbox_values and text_style_masking in checkbox_values else False)),
+            gr.Slider(visible=(True if text_location_masking in checkbox_values and text_style_masking in checkbox_values else False)),
+            gr.Slider(visible=(True if (text_location_masking in checkbox_values or text_style_transfer in checkbox_values) and text_style_masking in checkbox_values else False)),
+            gr.Slider(visible=(True if text_style_transfer in checkbox_values and text_style_masking in checkbox_values else False)),
         ]
 
         return re_set
@@ -390,14 +455,14 @@ with gr.Blocks(css=css) as demo:
     text_specific_style_checkbox.change(
         fn=update_text_style_visibility,
         inputs=text_specific_style_checkbox,
-        outputs=[text_style_transfer_text_box, location_masking_text_box, style_masking_text_box, text_masked_transfer_edge_smoothing, text_masked_style_strength],
+        outputs=[text_style_transfer_text_box, location_masking_text_box, style_masking_text_box, text_masked_transfer_edge_smoothing, text_emoji_blur_strength, text_emoji_step_size, text_masked_style_strength],
     )
 
     # Output Row: Display processed image
     output_image = gr.Image(label="Output Image", type="pil")
     start_button.click(
         fn=apply_image_process,
-        inputs=[image_input, checkbox_input, input_style, slider_input, text_specific_style_checkbox, text_style_transfer_text_box, location_masking_text_box, style_masking_text_box, text_masked_transfer_edge_smoothing, text_masked_style_strength],
+        inputs=[image_input, checkbox_input, input_style, slider_input, text_specific_style_checkbox, text_style_transfer_text_box, location_masking_text_box, style_masking_text_box, text_masked_transfer_edge_smoothing, text_emoji_blur_strength, text_emoji_step_size, text_masked_style_strength],
         outputs=output_image
     )
 
@@ -405,7 +470,7 @@ with gr.Blocks(css=css) as demo:
     output_video = gr.Video(label="Output Video", visible=False, format='mp4')
     video_start_button.click(
         fn=apply_video_process,
-        inputs=[video_input, checkbox_input, input_style, slider_input, text_specific_style_checkbox, text_style_transfer_text_box, location_masking_text_box, style_masking_text_box, text_masked_transfer_edge_smoothing, text_masked_style_strength],
+        inputs=[video_input, checkbox_input, slowmo_slider_input, interpolation_slider_input, input_style, slider_input, text_specific_style_checkbox, text_style_transfer_text_box, location_masking_text_box, style_masking_text_box, text_masked_transfer_edge_smoothing, text_emoji_blur_strength, text_emoji_step_size, text_masked_style_strength],
         outputs=output_video
     )
 
@@ -415,15 +480,15 @@ with gr.Blocks(css=css) as demo:
         Update the visibility of input related components based on selected input type.
         """
         if selected_type == "Image":
-            return [gr.Image(visible=True), gr.Video(visible=False), gr.Row(visible=True), gr.Row(visible=False), gr.Image(visible=True), gr.Video(visible=False)]
+            return [gr.Image(visible=True), gr.Video(visible=False), gr.Row(visible=False), gr.Row(visible=True), gr.Row(visible=False), gr.Image(visible=True), gr.Video(visible=False)]
         else:
-            return [gr.Image(visible=False), gr.Video(visible=True), gr.Row(visible=False), gr.Row(visible=True), gr.Image(visible=False), gr.Video(visible=True)]
+            return [gr.Image(visible=False), gr.Video(visible=True), gr.Row(visible=True), gr.Row(visible=False), gr.Row(visible=True), gr.Image(visible=False), gr.Video(visible=True)]
         
     # Trigger visibility updates based on selected input type
     input_type.change(
         fn=toggle_input_type,
         inputs=input_type,
-        outputs=[image_input, video_input, ADMIN_ROW, VIDEO_ADMIN_ROW, output_image, output_video]
+        outputs=[image_input, video_input, VIDEO_OPTIONS_ROW, ADMIN_ROW, VIDEO_ADMIN_ROW, output_image, output_video]
     )
 
 if __name__ == "__main__":
