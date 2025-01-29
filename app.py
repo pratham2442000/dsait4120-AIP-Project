@@ -5,6 +5,7 @@ import torch
 import cv2
 import os
 import tempfile
+import math
 
 # Set up text related imports and models
 from text.FastTextTransfer import FastTextStyleTransfer
@@ -207,13 +208,15 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
         
     return output_image
 
-def apply_video_process(video_filepath, checkbox_values, input_style=None, slider_value=None, text_checkbox_values=None, text_box=None, text_location_box=None, text_style_masking_box=None, text_masked_transfer_edge_smoothing=None, text_emoji_blur_strength=None, text_emoji_step_size=None, text_masked_style_strength=None):
+def apply_video_process(video_filepath, checkbox_values, slowmo_slider_input=None, interpolation_slider_input=None, input_style=None, slider_value=None, text_checkbox_values=None, text_box=None, text_location_box=None, text_style_masking_box=None, text_masked_transfer_edge_smoothing=None, text_emoji_blur_strength=None, text_emoji_step_size=None, text_masked_style_strength=None):
     """
     Apply the selected image processing effects on a video. Save the video in a temporary directory.
 
     Args:
         video_filepath (gr.Video): Input video filepath.
         checkbox_values (list): Selected main effects.
+        slowmo_slider_input (float, optional): Multiplier to adjust the speed of the video
+        interpolation_slider_input (int, optional): How many cross-dissolved interpolation frames to put between real frames in video
         input_style (PIL.Image, optional): Style image.
         slider_value (float, optional): Slider value for gaussian blur intensity.
         text_checkbox_values (list, optional): Selected text effects
@@ -273,16 +276,40 @@ def apply_video_process(video_filepath, checkbox_values, input_style=None, slide
 
     # If frames were processed, create the video
     if len(frames) > 0:
+        number_of_interpolations = interpolation_slider_input # how many interpolation frames to put between real frames
+        if number_of_interpolations:
+            # Use cross-dissolved interpolation frames to smooth differences between frames
+            final_frames = [frames[0]] # handle single frame case
+            if len(frames) > 1:
+                for frame in frames[1:]: # for every subsequent frame
+                    # Calculate and add the interpolated frames
+                    prev_frame = final_frames[-1]
+                    for i in range(number_of_interpolations):
+                        # Calculate how much to weigh new frame
+                        alpha = (i+1) / (number_of_interpolations + 1) # = 0.25, 0.5, 0.75 for #=3; 0.33, 0.67 for #=2
+
+                        # Create the interpolated frame and add it to the frame list
+                        interpolated = cv2.addWeighted(prev_frame, 1 - alpha, frame, alpha, 0)
+                        final_frames.append(interpolated)
+                    # Add the actual next frame to the list
+                    final_frames.append(frame)
+        else:
+            final_frames = frames
+
         # Define temporary output video filepath
         output_video_filepath = os.path.join(video_temp_dir.name, "output_video.mp4")
 
         # Define output video format and codec
         f_height, f_width, _ = frames[0].shape
         fourcc = cv2.VideoWriter_fourcc(*'avc1') # standard browser codec with mp4 files
-        out = cv2.VideoWriter(output_video_filepath, fourcc, fps, (f_width, f_height))
+        # Set the framerate correctly according to the number of interpolation frames!
+        new_fps = fps if not number_of_interpolations else fps*(number_of_interpolations+1)
+        if slowmo_slider_input:
+            new_fps = math.floor(new_fps * slowmo_slider_input)
+        out = cv2.VideoWriter(output_video_filepath, fourcc, new_fps, (f_width, f_height))
 
         # Write frames in video
-        for frame in frames:
+        for frame in final_frames:
             out.write(frame)
 
         # Release output video
@@ -342,6 +369,10 @@ with gr.Blocks(css=css) as demo:
         text_emoji_blur_strength = gr.Slider(0, 200, value=95, step=5, visible=False, label="Content Mask Edge Blur Strength (Slider)")
         text_emoji_step_size = gr.Slider(0.1, 2.5, value=0.5, step=0.1, visible=False, label="Style Mask Step Size (Slider)")
         text_masked_style_strength = gr.Slider(0, 10, step=0.25, value=1.5, visible=False, label="Masked Style Strength (Slider)")
+
+    with gr.Row(visible=False) as VIDEO_OPTIONS_ROW:
+        slowmo_slider_input = gr.Slider(0.1, 2, value=1, step=0.1, label="Speed Multiplier (Slider)")
+        interpolation_slider_input = gr.Slider(0, 5, step=1, label="Number of Interpolation Frames to Insert (Slider)")
 
     # Start process row for images
     with gr.Row() as ADMIN_ROW:
@@ -421,7 +452,7 @@ with gr.Blocks(css=css) as demo:
     output_video = gr.Video(label="Output Video", visible=False, format='mp4')
     video_start_button.click(
         fn=apply_video_process,
-        inputs=[video_input, checkbox_input, input_style, slider_input, text_specific_style_checkbox, text_style_transfer_text_box, location_masking_text_box, style_masking_text_box, text_masked_transfer_edge_smoothing, text_emoji_blur_strength, text_emoji_step_size, text_masked_style_strength],
+        inputs=[video_input, checkbox_input, slowmo_slider_input, interpolation_slider_input, input_style, slider_input, text_specific_style_checkbox, text_style_transfer_text_box, location_masking_text_box, style_masking_text_box, text_masked_transfer_edge_smoothing, text_emoji_blur_strength, text_emoji_step_size, text_masked_style_strength],
         outputs=output_video
     )
 
@@ -431,15 +462,15 @@ with gr.Blocks(css=css) as demo:
         Update the visibility of input related components based on selected input type.
         """
         if selected_type == "Image":
-            return [gr.Image(visible=True), gr.Video(visible=False), gr.Row(visible=True), gr.Row(visible=False), gr.Image(visible=True), gr.Video(visible=False)]
+            return [gr.Image(visible=True), gr.Video(visible=False), gr.Row(visible=False), gr.Row(visible=True), gr.Row(visible=False), gr.Image(visible=True), gr.Video(visible=False)]
         else:
-            return [gr.Image(visible=False), gr.Video(visible=True), gr.Row(visible=False), gr.Row(visible=True), gr.Image(visible=False), gr.Video(visible=True)]
+            return [gr.Image(visible=False), gr.Video(visible=True), gr.Row(visible=True), gr.Row(visible=False), gr.Row(visible=True), gr.Image(visible=False), gr.Video(visible=True)]
         
     # Trigger visibility updates based on selected input type
     input_type.change(
         fn=toggle_input_type,
         inputs=input_type,
-        outputs=[image_input, video_input, ADMIN_ROW, VIDEO_ADMIN_ROW, output_image, output_video]
+        outputs=[image_input, video_input, VIDEO_OPTIONS_ROW, ADMIN_ROW, VIDEO_ADMIN_ROW, output_image, output_video]
     )
 
 if __name__ == "__main__":
