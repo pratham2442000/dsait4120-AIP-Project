@@ -128,6 +128,24 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, slide
             processed_img = text_transfer_model.perform_transfer(image, style_transfer_prompt)
             output_image = segmentation_style_transfer(image, processed_img, mask, edge_smoothing=edge_smoothing)
 
+        elif image and list_of_text_effects[0] in text_checkbox_values and list_of_text_effects[1] not in text_checkbox_values and list_of_text_effects[2] in text_checkbox_values:
+            # We have an input image, want to do style transfer, don't have a content mask prompt, and have a style mask prompt
+            # Do content masked style transfer!
+            style_transfer_prompt =  text_box
+            style_mask_prompt = text_style_masking_box
+            blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 95
+            step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0.5
+            style_strength = text_masked_style_strength if text_masked_style_strength else 1.5
+
+            if not style_transfer_prompt or not style_mask_prompt:
+                # Ensure prompts are complete
+                return None
+            
+            emoji_mask = emoji_mask_extractor.perform_emoji_mask_extraction(style_mask_prompt)
+            processed_img = text_transfer_model.perform_transfer(image, style_transfer_prompt)
+            mask = np.ones_like(processed_img)[:, :, 0]
+            output_image = emoji_segmentation_style_transfer(image, processed_img, mask, emoji_mask, blur_strength=blur_strength, step_size_multiplier=step_size_multiplier, style_strength=style_strength)
+
         elif image and list_of_text_effects[0] in text_checkbox_values and list_of_text_effects[1] not in text_checkbox_values and list_of_text_effects[2] not in text_checkbox_values:
             # We have an input image, want to do style transfer, don't have a content mask prompt, and don't have a style mask prompt
             # Do unmasked style transfer!
@@ -427,8 +445,8 @@ with gr.Blocks(css=css) as demo:
         re_set += [
             gr.Slider(visible=(True if text_style_transfer in checkbox_values and text_location_masking in checkbox_values and text_style_masking not in checkbox_values else False)),
             gr.Slider(visible=(True if text_location_masking in checkbox_values and text_style_masking in checkbox_values else False)),
-            gr.Slider(visible=(True if text_location_masking in checkbox_values and text_style_masking in checkbox_values else False)),
-            gr.Slider(visible=(True if text_style_transfer in checkbox_values and text_location_masking in checkbox_values and text_style_masking in checkbox_values else False)),
+            gr.Slider(visible=(True if (text_location_masking in checkbox_values or text_style_transfer in checkbox_values) and text_style_masking in checkbox_values else False)),
+            gr.Slider(visible=(True if text_style_transfer in checkbox_values and text_style_masking in checkbox_values else False)),
         ]
 
         return re_set
