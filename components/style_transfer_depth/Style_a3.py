@@ -27,9 +27,9 @@ class StyleA3:
         """ Neural Style Transfer optmization procedure for a single style image.
 
         # Parameters:
-            style (str): Style image
-            content (str): Content image
-            depth (str): Depth image
+            style (PIL.Image): Style image
+            content (PIL.Image): Content image
+            depth (PIL.Image): Depth image
 
         # Returns the style-transferred image
         """
@@ -44,6 +44,9 @@ class StyleA3:
 
         normed_style_img = normalize(style_img, self.vgg_mean, self.vgg_std)
         normed_content_img = normalize(content_img, self.vgg_mean, self.vgg_std)
+        normed_depth_img = normalize(depth_img, self.vgg_mean, self.vgg_std)
+
+        style_mask = 1 - normed_depth_img
 
         if self.w_edge > 0:
             target_gradient_img = get_gradient_imgs(to_grayscale(normed_content_img)).detach()
@@ -56,7 +59,7 @@ class StyleA3:
 
         # Either initialize the image from random noise or from the content image
         if self.random_init:
-            optim_img = torch.randn(content_img.data.size(), device=device)
+            optim_img = torch.randn(content_img.data.size(), device=self.device)
             optim_img = torch.nn.Parameter(optim_img, requires_grad=True)
         else:
             optim_img = torch.nn.Parameter(content_img.clone(), requires_grad=True)
@@ -88,7 +91,7 @@ class StyleA3:
 
                 s_loss = 0
                 if self.w_style > 0:
-                    s_loss = self.w_style * style_loss(input_features, style_features,self.style_layers)
+                    s_loss = self.w_style * style_loss(input_features, style_features, style_mask , self.style_layers)
 
                 tv_loss = 0
                 if self.w_tv > 0:

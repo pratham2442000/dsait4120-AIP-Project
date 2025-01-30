@@ -81,8 +81,7 @@ def seed_everything(seed):
     torch.manual_seed(seed)
     random.seed(seed)
 
-def image_loader(path, img_size=128, device='cpu'):
-    img = Image.open(path)
+def image_loader(img, img_size=128, device='cpu'):
     img = transforms.Resize((img_size, img_size))(img)
     img = transforms.ToTensor()(img)
     img = img.unsqueeze(0)
@@ -239,7 +238,7 @@ def gram_matrix(x):
     return gram_matrix
 
 
-def style_loss(input_features, style_features, style_layers):
+def style_loss(input_features, style_features, style_mask ,style_layers):
     """ Calculates the style loss as in Gatys et al. 2016.
 
     # Parameters:
@@ -264,7 +263,11 @@ def style_loss(input_features, style_features, style_layers):
     for layer in style_layers:
         input_gram = gram_matrix(input_features[layer])
         style_gram = gram_matrix(style_features[layer])
-        loss = torch.nn.functional.mse_loss(input_gram, style_gram, reduction="mean")
+
+        mask_resized = torch.nn.functional.interpolate(
+            style_mask, size=input_gram.shape[-2:], mode='bilinear', align_corners=False
+        )
+        loss = torch.nn.functional.mse_loss(input_gram * mask_resized, style_gram * mask_resized)
         style_loss += loss
     style_loss = style_loss / len(style_layers)
 
