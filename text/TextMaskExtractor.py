@@ -2,6 +2,7 @@ import numpy as np
 import torch
 import cv2
 from PIL import Image
+from fontTools.subset import prune_post_subset
 
 from text.subnetworks.groundingdino_text_object_detector import GroundingDINOTextObjectDetector
 from text.subnetworks.segment_anything_object_segmenter import SegmentAnythingObjectSegmenter
@@ -16,8 +17,9 @@ class TextMaskExtractor():
         """
         self.device = device
 
+        print("Loading Text Object Detector...")
         self.text_object_detector = GroundingDINOTextObjectDetector(device=device)
-
+        print("Loading Object Segmenter...")
         self.object_segmenter = SegmentAnythingObjectSegmenter(device=device)
 
     def perform_mask_extraction(self, image_path, text_prompt):

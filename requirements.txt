@@ -13,3 +13,4 @@ groundingdino-py
 segment_anything
 gradio
 matplotlib
+opencv-python
