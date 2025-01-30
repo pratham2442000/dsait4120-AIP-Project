@@ -373,7 +373,8 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
             output_image = run_multi_style_transfer(vgg_mean, vgg_std, output_image, style1, style2,
                                                     num_steps=num_steps, random_init=random_init, w_style=w_style,
                                                     w_content=w_content, w_tv=w_tv, w_edge=w_edge,
-                                                    channel_attention=channel_attention, style_img_weight=style_weight)
+                                                    channel_attention=False, style_img_weight=style_weight,
+                                                    device=device)
         else:
             # For now return None
             return None
@@ -405,7 +406,7 @@ def apply_video_process(video_filepath, checkbox_values, slowmo_slider_input=Non
                         text_location_box=None, text_style_masking_box=None, text_masked_transfer_edge_smoothing=None,
                         text_emoji_blur_strength=None, text_emoji_step_size=None, text_masked_style_strength=None,
                         p_size_slider=0.4, p_checkbox=list, p_colour_dropbox=0,
-                        p_colour_interpolate=False, p_edge_slider=50, p_select_im=False, p_in=None, p_in_slid=10):
+                        p_colour_interpolate=False, p_edge_slider=50, p_select_im=False, p_in=None, p_in_slid=10, style_image_weight=None, style_image1=None, style_image2=None):
     """
     Apply the selected image processing effects on a video. Save the video in a temporary directory.
 
@@ -459,7 +460,7 @@ def apply_video_process(video_filepath, checkbox_values, slowmo_slider_input=Non
                                                   text_emoji_blur_strength, text_emoji_step_size,
                                                   text_masked_style_strength, p_size_slider, p_checkbox,
                                                   p_colour_dropbox,
-                                                  p_colour_interpolate, p_edge_slider, p_select_im, p_in, p_in_slid)
+                                                  p_colour_interpolate, p_edge_slider, p_select_im, p_in, p_in_slid, style_image_weight, style_image1, style_image2)
 
             # Convert PIL image to numpy array BGR format for video saving later
             if processed_frame.mode == 'RGB':
@@ -562,7 +563,6 @@ with gr.Blocks(css=css) as demo:
     # Effect-specific components (hidden by default)
     with gr.Row(visible=False) as THIS_ROW:
         input_style = gr.Image(label="Input Style", type="pil", visible=False)
-        style_image_weight = gr.Slider(minimum=0, maximum=1, step=0.1, value=0, visible=False, label="Style Image Weight")
 
     # Text Effect specific components (hidden by default, only shown when "Text-Based Effects" is selected in main effects)
     with gr.Row(visible=False) as TEXT_ROW:
@@ -615,6 +615,7 @@ with gr.Blocks(css=css) as demo:
     with gr.Row(visible=False) as STYLE_MIXING_ROW:
         style_image1 = gr.Image(label=f"Style Image 1", type="filepath", visible=False)
         style_image2 = gr.Image(label=f"Style Image 2", type="filepath", visible=False)
+        style_image_weight = gr.Slider(minimum=0, maximum=1, step=0.1, value=0.5, visible=False, label="Style Image Weight")
 
     # Start process row for images
     with gr.Row() as ADMIN_ROW:
@@ -806,7 +807,7 @@ with gr.Blocks(css=css) as demo:
                 text_specific_style_checkbox, text_style_transfer_text_box, location_masking_text_box,
                 style_masking_text_box, text_masked_transfer_edge_smoothing, text_emoji_blur_strength,
                 text_emoji_step_size, text_masked_style_strength, p_size_slider, p_checkbox, p_colour_dropbox,
-                p_colour_interpolate, p_edge_slider, p_select_im, p_in, p_in_slid],
+                p_colour_interpolate, p_edge_slider, p_select_im, p_in, p_in_slid, style_image_weight, style_image1, style_image2],
         outputs=output_video
     )
 
