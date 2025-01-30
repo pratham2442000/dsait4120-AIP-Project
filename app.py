@@ -7,6 +7,7 @@ import gradio as gr
 import numpy as np
 import torch
 from PIL import Image
+import time
 
 from components.pixel_art.colour_pallet import ColourPalette
 from components.pixel_art.pixel_art import PixelArt
@@ -17,6 +18,7 @@ from text.EmojiMaskExtractor import EmojiMaskExtractor
 from text.FastTextTransfer import FastTextStyleTransfer
 from text.TextMaskExtractor import TextMaskExtractor
 
+now = time.time()
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
 print(f"Using device: {device}")
@@ -35,10 +37,12 @@ print(f"Temporary directory for processed videos: {video_temp_dir.name}")
 
 pixel_art = PixelArt()
 colour_palette = ColourPalette()
-colour_palette_list = colour_palette.get_palette_list_display([30, 300])
-colour_palette_list_interpolate = colour_palette.get_palette_list_display([30, 300], interpolate=True)
+size = [30, 300]
+colour_palette_list = colour_palette.get_palette_list_display(size)
+colour_palette_list_interpolate = colour_palette.get_palette_list_display(size, interpolate=True)
 print("Pixel art loaded successfully!")
 
+print(f"Time taken to load all models: {time.time() - now:.2f} seconds")
 
 """
 This script demonstrates an interactive image processing application using Gradio.
@@ -89,7 +93,7 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
                         text_masked_transfer_edge_smoothing=None, text_emoji_blur_strength=None,
                         text_emoji_step_size=None, text_masked_style_strength=None, p_size_slider=0.4, p_checkbox=list,
                         p_colour_dropbox=0,
-                        p_colour_interpolate=False, p_edge_slider=50):
+                        p_colour_interpolate=False, p_edge_slider=50, p_select_im=False, p_in=None, p_in_slid=10):
     """
     Apply the selected image processing effects.
 
@@ -110,6 +114,9 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
         p_colour_dropbox (int, optional): Selected colour palette
         p_colour_interpolate (bool, optional): Interpolate colours
         p_edge_slider (int, optional): Edge threshold
+        p_select_im (bool, optional): Select image to use as colour palette
+        p_in (PIL.Image, optional): Image to use as colour palette
+        p_in_slid (int, optional): Number of colour palette to get from image
 
     Returns:
         PIL.Image: Processed output image in "L" or "RGB" format
@@ -248,13 +255,17 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
             return None
 
     if list_of_effects[2] in checkbox_values:
-        print(p_checkbox)
-        if "Colour Palette" in p_checkbox:
-            colour_palette_input = ColourPalette(palette_number=p_colour_dropbox)
+
+        if list_pixel_art_effects[0] in p_checkbox:
+            if p_select_im:
+                colour_palette_input = ColourPalette()
+                colour_palette_input.set_palette_from_image(p_in, p_in_slid)
+            else:
+                colour_palette_input = ColourPalette(palette_number=p_colour_dropbox)
         else:
             colour_palette_input = None
 
-        if "Edges" in p_checkbox:
+        if list_pixel_art_effects[1] in p_checkbox:
             edge_detect = True
             if p_edge_slider == 0:
                 edge_detect = False
@@ -264,7 +275,6 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
         output_image = pixel_art.process(image, pixel_size=p_size_slider, colour_palette=colour_palette_input,
                                          interpolate=p_colour_interpolate, edge_detect=edge_detect,
                                          edge_threshold=p_edge_slider)
-
     # Apply style image effect
     if list_of_effects[3] in checkbox_values and input_style:
         output_image = input_style
@@ -281,7 +291,7 @@ def apply_video_process(video_filepath, checkbox_values, slowmo_slider_input=Non
                         text_location_box=None, text_style_masking_box=None, text_masked_transfer_edge_smoothing=None,
                         text_emoji_blur_strength=None, text_emoji_step_size=None, text_masked_style_strength=None,
                         p_size_slider=0.4, p_checkbox=list, p_colour_dropbox=0,
-                        p_colour_interpolate=False, p_edge_slider=50):
+                        p_colour_interpolate=False, p_edge_slider=50, p_select_im=False, p_in=None, p_in_slid=10):
     """
     Apply the selected image processing effects on a video. Save the video in a temporary directory.
 
@@ -335,7 +345,7 @@ def apply_video_process(video_filepath, checkbox_values, slowmo_slider_input=Non
                                                   text_emoji_blur_strength, text_emoji_step_size,
                                                   text_masked_style_strength, p_size_slider, p_checkbox,
                                                   p_colour_dropbox,
-                                                  p_colour_interpolate, p_edge_slider)
+                                                  p_colour_interpolate, p_edge_slider, p_select_im, p_in, p_in_slid)
 
             # Convert PIL image to numpy array BGR format for video saving later
             if processed_frame.mode == 'RGB':
@@ -439,7 +449,6 @@ with gr.Blocks(css=css) as demo:
     with gr.Row() as THIS_ROW:
         input_style = gr.Image(label="Input Style", type="pil", visible=False)
 
-
     # Text Effect specific components (hidden by default, only shown when "Text-Based Effects" is selected in main effects)
     with gr.Row() as TEXT_ROW:
         text_specific_style_checkbox = gr.CheckboxGroup(choices=list_of_text_effects,
@@ -461,7 +470,6 @@ with gr.Blocks(css=css) as demo:
         text_masked_style_strength = gr.Slider(0, 10, step=0.25, value=1.5, visible=False,
                                                label="Masked Style Strength (Slider)")
 
-
     # pixel art components (hidden by default, only shown when "Pixel Art" is selected in main effects)
     with gr.Row() as PIXEL_ART:
         p_size_slider = gr.Slider(0.01, 1, value=0.4, step=0.02, visible=False, label="Pixel Size Slider")
@@ -470,12 +478,19 @@ with gr.Blocks(css=css) as demo:
     with gr.Row() as PIXEL_ART_OPTIONS:
         p_colour_dropbox = gr.Dropdown(choices=[i for i, _ in enumerate(colour_palette_list)], value=None,
                                        label="Colour Palette", visible=False)
-        p_colour_interpolate = gr.Checkbox(label="Interpolate", visible=False, value=False)
+        p_select_im = gr.Checkbox(label="Input Image", info="Select a image to extract colour from", visible=False,
+                                  value=False)
+        p_colour_interpolate = gr.Checkbox(label="Convert Pallet to Gradient",
+                                           info="Linearly Interpolates colour make a gradient", visible=False,
+                                           value=False)
         p_out = gr.Image(label="Output Image", type="pil", visible=False, width=20, height=100)
+
+    with gr.Row() as PIXEL_ART_COLOUR:
+        p_in = gr.Image(label="Input Image", type="pil", visible=False)
+        p_in_slid = gr.Slider(0, 20, value=10, step=1, visible=False, label="Number of Colours")
 
     with gr.Row() as PIXEL_ART_EDGE:
         p_edge_slider = gr.Slider(0, 100, value=50, step=1, visible=False, label="Edge Threshold")
-
 
     # Video-specific components (hidden by default, only shown when "Video" is selected in input type)
     with gr.Row(visible=False) as VIDEO_OPTIONS_ROW:
@@ -517,7 +532,8 @@ with gr.Blocks(css=css) as demo:
     checkbox_input.change(
         fn=update_style_visibility,
         inputs=checkbox_input,
-        outputs=[input_style, text_specific_style_checkbox, TEXT_ROW, TEXT_OPTIONS_ROW, PIXEL_ART, p_size_slider, p_checkbox],
+        outputs=[input_style, text_specific_style_checkbox, TEXT_ROW, TEXT_OPTIONS_ROW, PIXEL_ART, p_size_slider,
+                 p_checkbox],
     )
 
 
@@ -566,11 +582,14 @@ with gr.Blocks(css=css) as demo:
         """
         component_mapping = [
             (pixel_colour, gr.Row),
+            (pixel_colour, gr.Row),
             (pixel_edge, gr.Row),
             (pixel_colour, gr.Dropdown),
             (pixel_colour, gr.Checkbox),
             (pixel_colour, gr.Image),
+            (pixel_colour, gr.Checkbox),
             (pixel_edge, gr.Slider)
+
         ]
 
         re_set = [
@@ -578,38 +597,71 @@ with gr.Blocks(css=css) as demo:
             for condition_list, component_class in component_mapping
         ]
 
+
         return re_set
 
 
     p_checkbox.change(
         fn=update_pixel_art_visibility,
         inputs=p_checkbox,
-        outputs=[PIXEL_ART_OPTIONS, PIXEL_ART_EDGE, p_colour_dropbox, p_colour_interpolate, p_out, p_edge_slider],
+        outputs=[PIXEL_ART_OPTIONS, PIXEL_ART_COLOUR ,PIXEL_ART_EDGE, p_colour_dropbox, p_colour_interpolate, p_out, p_select_im,
+                 p_edge_slider],
     )
 
 
-    def update_colour_palette_visibility(p_colour_dropbox, p_colour_interpolate):
+    def update_colour_palette_visibility_override(p_select_im):
+        if p_select_im:
+            return [gr.Image(visible=True), gr.Slider(visible=True), gr.Dropdown(interactive=False)]
+        else:
+            return [gr.Image(visible=False), gr.Slider(visible=False), gr.Dropdown(interactive=True)]
+
+
+    p_select_im.change(
+        fn=update_colour_palette_visibility_override,
+        inputs=p_select_im,
+        outputs=[p_in, p_in_slid, p_colour_dropbox],
+    )
+
+
+    def update_colour_palette_visibility(p_colour_dropbox, p_colour_interpolate, p_select_im, p_in, p_in_slid):
+
         """
         Update the visibility of components based on selected effects.
         """
-        if p_colour_dropbox == None:
-            return Image.new('RGB', (100, 100))
-
-        if p_colour_interpolate:
-            return colour_palette_list_interpolate[p_colour_dropbox]
+        if p_select_im and p_in:
+            colour_palette.set_palette_from_image(p_in, p_in_slid)
+            return colour_palette.display_palette(size, interpolate=p_colour_interpolate)
         else:
-            return colour_palette_list[p_colour_dropbox]
+            if p_colour_dropbox == None:
+                return Image.new('RGB', (100, 100))
+
+            if p_colour_interpolate:
+                return colour_palette_list_interpolate[p_colour_dropbox]
+            else:
+                return colour_palette_list[p_colour_dropbox]
 
 
     p_colour_dropbox.change(
         fn=update_colour_palette_visibility,
-        inputs=[p_colour_dropbox, p_colour_interpolate],
+        inputs=[p_colour_dropbox, p_colour_interpolate, p_select_im, p_in, p_in_slid],
         outputs=p_out,
     )
 
     p_colour_interpolate.change(
         fn=update_colour_palette_visibility,
-        inputs=[p_colour_dropbox, p_colour_interpolate],
+        inputs=[p_colour_dropbox, p_colour_interpolate, p_select_im, p_in, p_in_slid],
+        outputs=p_out,
+    )
+
+    p_in.change(
+        fn=update_colour_palette_visibility,
+        inputs=[p_colour_dropbox, p_colour_interpolate, p_select_im, p_in, p_in_slid],
+        outputs=p_out,
+    )
+
+    p_in_slid.change(
+        fn=update_colour_palette_visibility,
+        inputs=[p_colour_dropbox, p_colour_interpolate, p_select_im, p_in, p_in_slid],
         outputs=p_out,
     )
 
@@ -620,7 +672,8 @@ with gr.Blocks(css=css) as demo:
         inputs=[image_input, checkbox_input, input_style, text_specific_style_checkbox,
                 text_style_transfer_text_box, location_masking_text_box, style_masking_text_box,
                 text_masked_transfer_edge_smoothing, text_emoji_blur_strength, text_emoji_step_size,
-                text_masked_style_strength, p_size_slider, p_checkbox, p_colour_dropbox, p_colour_interpolate, p_edge_slider],
+                text_masked_style_strength, p_size_slider, p_checkbox, p_colour_dropbox, p_colour_interpolate,
+                p_edge_slider, p_select_im, p_in, p_in_slid],
         outputs=output_image
     )
 
@@ -631,7 +684,8 @@ with gr.Blocks(css=css) as demo:
         inputs=[video_input, checkbox_input, slowmo_slider_input, interpolation_slider_input, input_style,
                 text_specific_style_checkbox, text_style_transfer_text_box, location_masking_text_box,
                 style_masking_text_box, text_masked_transfer_edge_smoothing, text_emoji_blur_strength,
-                text_emoji_step_size, text_masked_style_strength, p_size_slider, p_checkbox, p_colour_dropbox, p_colour_interpolate, p_edge_slider],
+                text_emoji_step_size, text_masked_style_strength, p_size_slider, p_checkbox, p_colour_dropbox,
+                p_colour_interpolate, p_edge_slider, p_select_im, p_in, p_in_slid],
         outputs=output_video
     )
 

@@ -33,7 +33,7 @@ class PixelArt:
             self.palette_tree = KDTree(self.colour_palette, metric="l2")  # Build KDTree only once per process call, makes it faster
 
         img = image.copy()
-        if self.colour_palette is not None:
+        if colour_palette is not None:
             img = self._convert_palette(image)
 
 
