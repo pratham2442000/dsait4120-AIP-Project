@@ -7,6 +7,7 @@ import gradio as gr
 import numpy as np
 import torch
 from PIL import Image
+import time
 
 from components.pixel_art.colour_pallet import ColourPalette
 from components.pixel_art.pixel_art import PixelArt
@@ -17,6 +18,7 @@ from text.EmojiMaskExtractor import EmojiMaskExtractor
 from text.FastTextTransfer import FastTextStyleTransfer
 from text.TextMaskExtractor import TextMaskExtractor
 
+now = time.time()
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
 print(f"Using device: {device}")
@@ -39,6 +41,8 @@ size = [30, 300]
 colour_palette_list = colour_palette.get_palette_list_display(size)
 colour_palette_list_interpolate = colour_palette.get_palette_list_display(size, interpolate=True)
 print("Pixel art loaded successfully!")
+
+print(f"Time taken to load all models: {time.time() - now:.2f} seconds")
 
 """
 This script demonstrates an interactive image processing application using Gradio.
@@ -251,8 +255,8 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
             return None
 
     if list_of_effects[2] in checkbox_values:
-        print(p_checkbox)
-        if "Colour Palette" in p_checkbox:
+
+        if list_pixel_art_effects[0] in p_checkbox:
             if p_select_im:
                 colour_palette_input = ColourPalette()
                 colour_palette_input.set_palette_from_image(p_in, p_in_slid)
@@ -261,7 +265,7 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
         else:
             colour_palette_input = None
 
-        if "Edges" in p_checkbox:
+        if list_pixel_art_effects[1] in p_checkbox:
             edge_detect = True
             if p_edge_slider == 0:
                 edge_detect = False
@@ -578,12 +582,14 @@ with gr.Blocks(css=css) as demo:
         """
         component_mapping = [
             (pixel_colour, gr.Row),
+            (pixel_colour, gr.Row),
             (pixel_edge, gr.Row),
             (pixel_colour, gr.Dropdown),
             (pixel_colour, gr.Checkbox),
             (pixel_colour, gr.Image),
             (pixel_colour, gr.Checkbox),
             (pixel_edge, gr.Slider)
+
         ]
 
         re_set = [
@@ -591,13 +597,14 @@ with gr.Blocks(css=css) as demo:
             for condition_list, component_class in component_mapping
         ]
 
+
         return re_set
 
 
     p_checkbox.change(
         fn=update_pixel_art_visibility,
         inputs=p_checkbox,
-        outputs=[PIXEL_ART_OPTIONS, PIXEL_ART_EDGE, p_colour_dropbox, p_colour_interpolate, p_out, p_select_im,
+        outputs=[PIXEL_ART_OPTIONS, PIXEL_ART_COLOUR ,PIXEL_ART_EDGE, p_colour_dropbox, p_colour_interpolate, p_out, p_select_im,
                  p_edge_slider],
     )
 
@@ -621,7 +628,7 @@ with gr.Blocks(css=css) as demo:
         """
         Update the visibility of components based on selected effects.
         """
-        if p_select_im:
+        if p_select_im and p_in:
             colour_palette.set_palette_from_image(p_in, p_in_slid)
             return colour_palette.display_palette(size, interpolate=p_colour_interpolate)
         else:
@@ -646,7 +653,13 @@ with gr.Blocks(css=css) as demo:
         outputs=p_out,
     )
 
-    p_select_im.change(
+    p_in.change(
+        fn=update_colour_palette_visibility,
+        inputs=[p_colour_dropbox, p_colour_interpolate, p_select_im, p_in, p_in_slid],
+        outputs=p_out,
+    )
+
+    p_in_slid.change(
         fn=update_colour_palette_visibility,
         inputs=[p_colour_dropbox, p_colour_interpolate, p_select_im, p_in, p_in_slid],
         outputs=p_out,
