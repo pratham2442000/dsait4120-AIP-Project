@@ -1,58 +1,109 @@
-# Description: This file contains the implementation of the style transfer that uses depth as guidance."""
-"""
-Look at multiple style transfer that use depth as guidance.
-
-paper
-    1) https://arxiv.org/pdf/1906.01123
-    2) https://feedforward.github.io/blog/depth-aware/
-
-"""
-
 from transformers import pipeline
-import matplotlib.pyplot as plt
 import numpy as np
 from PIL import Image
 from util import mask_image_depth, create_bins
 
-def depth_one(image):
-    pipe = pipeline(task="depth-estimation", model="depth-anything/Depth-Anything-V2-Small-hf")
-    depth = pipe(image)["depth"]
-    return depth
 
-def style_transfer(image, style):
-    pipe = pipeline(task="image-to-image", model="flax-community/gluon2flax-style-transfer")
-    stylized_image = pipe(image, style)[0]["image"]
-    return stylized_image
+class DepthStyle:
+    """
+    A class that performs depth-guided style transfer using a depth estimation model and a style transfer model.
+    """
 
-def style_MIP(image, style, n):
-    bins = create_bins(n)
-    masked_images = []
-    depth = depth_one(image)
-    depth = np.asarray(depth)
+    def __init__(self):
+        """
+        Initializes the DepthStyle class by loading the necessary models.
+        """
+        self.depth_pipeline = pipeline(task="depth-estimation", model="depth-anything/Depth-Anything-V2-Small-hf")
+        self.style_pipeline = pipeline(task="image-to-image", model="flax-community/gluon2flax-style-transfer")
 
-    for i in range(n):
-        masked_image = mask_image_depth(image, depth, bins[i])
-        masked_images.append(masked_image)
+    def get_depth_map(self, image):
+        """
+        Computes the depth map for a given image.
 
-    stylized_images = []
-    for masked_image in masked_images:
-        stylized_image = style_transfer(masked_image, style)
-        stylized_images.append(stylized_image)
+        Args:
+            image (PIL.Image or np.array): The input image.
 
-    final_images = []
-    for i in range(n):
-        final_image = mask_image_depth(stylized_images[i], depth, bins[i])
-        final_images.append(final_image)
+        Returns:
+            np.array: Depth map of the input image.
+        """
+        depth = self.depth_pipeline(image)["depth"]
+        return np.asarray(depth)
 
-    for i in range(n):
-        final_images[i].save(f"output/masked_image_{i}.png")
+    def apply_style_transfer(self, image, style):
+        """
+        Applies style transfer to an image.
 
-    mip = np.zeros((image.size[1], image.size[0], 3), dtype=np.uint8)
-    for i in range(n):
-        mip += np.asarray(final_images[i])
+        Args:
+            image (PIL.Image or np.array): The input image.
+            style (str): The style name.
 
-    mip = Image.fromarray(mip)
+        Returns:
+            PIL.Image: The stylized image.
+        """
+        stylized_image = self.style_pipeline(image, style)[0]["image"]
+        return stylized_image
 
-    return mip, final_images, masked_images
+    def generate_mip_layers(self, image, depth, n):
+        """
+        Generates masked images based on depth bins.
 
+        Args:
+            image (PIL.Image or np.array): The input image.
+            depth (np.array): The depth map.
+            n (int): The number of depth bins.
 
+        Returns:
+            list: List of masked images corresponding to depth bins.
+        """
+        bins = create_bins(n)
+        return [mask_image_depth(image, depth, b) for b in bins]
+
+    def process_mip_layers(self, masked_images, style):
+        """
+        Applies style transfer to each masked image.
+
+        Args:
+            masked_images (list): List of depth-masked images.
+            style (str): The style to apply.
+
+        Returns:
+            list: List of stylized images.
+        """
+        return [self.apply_style_transfer(img, style) for img in masked_images]
+
+    def reconstruct_mip_image(self, stylized_images, depth, n):
+        """
+        Reconstructs the final depth-stylized image using depth masks.
+
+        Args:
+            stylized_images (list): List of stylized images.
+            depth (np.array): The depth map.
+            n (int): The number of depth bins.
+
+        Returns:
+            PIL.Image: The final depth-aware stylized image.
+        """
+        bins = create_bins(n)
+        final_images = [mask_image_depth(stylized_images[i], depth, bins[i]) for i in range(n)]
+        mip = np.zeros((stylized_images[0].size[1], stylized_images[0].size[0], 3), dtype=np.uint8)
+        for img in final_images:
+            mip += np.asarray(img)
+        return Image.fromarray(mip)
+
+    def style_MIP(self, image, style, n):
+        """
+        Performs depth-guided style transfer using multiple depth layers.
+
+        Args:
+            image (PIL.Image or np.array): The input image.
+            style (str): The style name.
+            n (int): The number of depth layers.
+
+        Returns:
+            tuple: (final stylized image, list of stylized depth-layered images, list of masked depth images)
+        """
+        depth = self.get_depth_map(image)
+        masked_images = self.generate_mip_layers(image, depth, n)
+        stylized_images = self.process_mip_layers(masked_images, style)
+        final_image = self.reconstruct_mip_image(stylized_images, depth, n)
+        return final_image, stylized_images, masked_images

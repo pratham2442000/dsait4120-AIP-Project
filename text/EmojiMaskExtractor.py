@@ -20,8 +20,10 @@ class EmojiMaskExtractor():
 
         EMOJI_PATH = "KomeijiForce/t5-base-emojilm"
 
+        print("Loading Emoji AutoTokenizer...")
         self.tokenizer = AutoTokenizer.from_pretrained(EMOJI_PATH)
 
+        print("Loading Emoji AutoModelForSeq2SeqLM...")
         self.model = AutoModelForSeq2SeqLM.from_pretrained(EMOJI_PATH).to(device)
 
     def perform_emoji_mask_extraction(self, text_prompt, prefix="translate to a single emoji:"):
