@@ -11,8 +11,8 @@ import time
 
 from components.pixel_art.colour_pallet import ColourPalette
 from components.pixel_art.pixel_art import PixelArt
-from emoji_segmentation_style_transfer import _merge_content_style_segmentation_masks, emoji_segmentation_style_transfer
-from segmentation_style_transfer import segmentation_style_transfer
+from text.emoji_segmentation_style_transfer import _merge_content_style_segmentation_masks, emoji_segmentation_style_transfer
+from text.segmentation_style_transfer import segmentation_style_transfer
 from text.EmojiMaskExtractor import EmojiMaskExtractor
 # Set up text related imports and models
 from text.FastTextTransfer import FastTextStyleTransfer
@@ -144,9 +144,9 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
             style_transfer_prompt = text_box
             content_mask_prompt = text_location_box
             style_mask_prompt = text_style_masking_box
-            blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 95
-            step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0.5
-            style_strength = text_masked_style_strength if text_masked_style_strength else 1.5
+            blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 0
+            step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0
+            style_strength = text_masked_style_strength if text_masked_style_strength else 0
 
             if not style_transfer_prompt or not content_mask_prompt or not style_mask_prompt:
                 # Ensure prompts are complete
@@ -166,7 +166,7 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
             # Do content masked style transfer!
             style_transfer_prompt = text_box
             content_mask_prompt = text_location_box
-            edge_smoothing = text_masked_transfer_edge_smoothing if text_masked_transfer_edge_smoothing else 5
+            edge_smoothing = text_masked_transfer_edge_smoothing if text_masked_transfer_edge_smoothing else 0
 
             if not style_transfer_prompt or not content_mask_prompt:
                 # Ensure prompts are complete
@@ -182,9 +182,9 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
             # Do content masked style transfer!
             style_transfer_prompt = text_box
             style_mask_prompt = text_style_masking_box
-            blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 95
-            step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0.5
-            style_strength = text_masked_style_strength if text_masked_style_strength else 1.5
+            blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 0
+            step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0
+            style_strength = text_masked_style_strength if text_masked_style_strength else 0
 
             if not style_transfer_prompt or not style_mask_prompt:
                 # Ensure prompts are complete
@@ -242,8 +242,8 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
             # Create the emoji/location merged mask!
             content_mask_prompt = text_location_box
             style_mask_prompt = text_style_masking_box
-            blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 95
-            step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0.5
+            blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 0
+            step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0
 
             if not content_mask_prompt or not style_mask_prompt:
                 # Ensure prompts are complete

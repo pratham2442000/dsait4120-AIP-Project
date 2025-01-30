@@ -7,9 +7,9 @@ import numpy as np
 from text.FastTextTransfer import FastTextStyleTransfer
 from text.TextMaskExtractor import TextMaskExtractor
 from text.EmojiMaskExtractor import EmojiMaskExtractor
-from segmentation_style_transfer import segmentation_style_transfer
-from emoji_segmentation_style_transfer import _merge_content_style_segmentation_masks, emoji_segmentation_style_transfer
-from style_transfer.run_style_transfer import run_style_transfer
+from text.segmentation_style_transfer import segmentation_style_transfer
+from text.emoji_segmentation_style_transfer import _merge_content_style_segmentation_masks, emoji_segmentation_style_transfer
+#from style_transfer.run_style_transfer import run_style_transfer
 
 #add stuff here, current if only accepts one image at a time
 processing_options = [

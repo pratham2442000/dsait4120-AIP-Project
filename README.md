@@ -7,8 +7,9 @@ Authors: A. Deshpande, P. Johari, O. Milchi, & M. Smink
 ### Create Virutal Environment and Install Necessary Packages
 ```
 $ conda create -n 4120 python=3.10
+$ conda activate 4120
 # If you want GPU enabled:
-$ pip install torch==1.13.1+cu116 torchvision==0.14.1+cu116 torchaudio==0.13.1 --extra-index-url https://download.pytorch.org/whl/cu116 (FAST)
+$ pip install torch==1.13.1+cu116 torchvision==0.14.1+cu116 torchaudio==0.13.1 --extra-index-url https://download.pytorch.org/whl/cu116
 # If you are okay with potentially no GPU:
 $ conda install pytorch==1.13.1 torchvision==0.14.1 torchaudio==0.13.1 cudatoolkit=11.6 -c pytorch
 $ pip install -r requirements.txt
@@ -33,3 +34,38 @@ text/
       image_transformer.pth
       sam_vit_b_01ec64.pth
 ```
+
+## Running the Application
+
+1. Ensure you are in your virtual environment (Run `conda activate 4120` if not).
+2. From the main directory of this repository, run `python app.py`
+
+Once the application has booted, you should see a message like:
+```
+Time taken to load all models: X.X seconds
+Running on local URL: http://127.0.0.1:7860
+
+To create a public link, set 'share=True' in 'launch()'.
+```
+
+3. Ctrl+Click on the local URL created by gradio.
+
+The application should now be open in your web browser.
+
+## Where to Find Components in Repository
+
+### Text Style Transfer
+
+In `app.py`, text style transfer is implemented in lines 134-256.
+
+Any underlying code used in `app.py` relating to text style transfer can be found in the `text/` directory. Specifically:
+- Base text style transfer is implemented in `text/FastTextTransfer.py`
+- Localized text style transfer is implemented in `text/TextMaskExtractor.py` and `text/segmenetation_style_transfer.py`
+- Texture text style transfer is implemented in `text/EmojiMaskExtractor.py` and `text/emoji_segmenetation_style_transfer.py`.
+
+Any pre-trained models used during text style transfer can be found in the `text/subnetworks` directory.
+
+### Video Style Transfer
+
+In `app.py`, video style transfer is implemented in the apply_video_process() method.
+
