@@ -1,7 +1,7 @@
 from transformers import pipeline
 import numpy as np
 from PIL import Image
-from util import mask_image_depth, create_bins
+from components.style_transfer_depth.util import generate_mip_layers, reconstruct_mip_image
 
 
 class DepthStyle:
@@ -13,8 +13,10 @@ class DepthStyle:
         """
         Initializes the DepthStyle class by loading the necessary models.
         """
+        print("Loading Depth models...")
         self.depth_pipeline = pipeline(task="depth-estimation", model="depth-anything/Depth-Anything-V2-Small-hf")
-        self.style_pipeline = pipeline(task="image-to-image", model="flax-community/gluon2flax-style-transfer")
+        print("Loading Style Transfer models...")
+        self.style_pipeline = None
 
     def get_depth_map(self, image):
         """
@@ -29,7 +31,7 @@ class DepthStyle:
         depth = self.depth_pipeline(image)["depth"]
         return np.asarray(depth)
 
-    def apply_style_transfer(self, image, style):
+    def style_transfer(self, image, style):
         """
         Applies style transfer to an image.
 
@@ -40,23 +42,8 @@ class DepthStyle:
         Returns:
             PIL.Image: The stylized image.
         """
-        stylized_image = self.style_pipeline(image, style)[0]["image"]
+        stylized_image = self.style_pipeline(image, style)
         return stylized_image
-
-    def generate_mip_layers(self, image, depth, n):
-        """
-        Generates masked images based on depth bins.
-
-        Args:
-            image (PIL.Image or np.array): The input image.
-            depth (np.array): The depth map.
-            n (int): The number of depth bins.
-
-        Returns:
-            list: List of masked images corresponding to depth bins.
-        """
-        bins = create_bins(n)
-        return [mask_image_depth(image, depth, b) for b in bins]
 
     def process_mip_layers(self, masked_images, style):
         """
@@ -69,26 +56,7 @@ class DepthStyle:
         Returns:
             list: List of stylized images.
         """
-        return [self.apply_style_transfer(img, style) for img in masked_images]
-
-    def reconstruct_mip_image(self, stylized_images, depth, n):
-        """
-        Reconstructs the final depth-stylized image using depth masks.
-
-        Args:
-            stylized_images (list): List of stylized images.
-            depth (np.array): The depth map.
-            n (int): The number of depth bins.
-
-        Returns:
-            PIL.Image: The final depth-aware stylized image.
-        """
-        bins = create_bins(n)
-        final_images = [mask_image_depth(stylized_images[i], depth, bins[i]) for i in range(n)]
-        mip = np.zeros((stylized_images[0].size[1], stylized_images[0].size[0], 3), dtype=np.uint8)
-        for img in final_images:
-            mip += np.asarray(img)
-        return Image.fromarray(mip)
+        return [self.style_transfer(img, style) for img in masked_images]
 
     def style_MIP(self, image, style, n):
         """
@@ -103,7 +71,25 @@ class DepthStyle:
             tuple: (final stylized image, list of stylized depth-layered images, list of masked depth images)
         """
         depth = self.get_depth_map(image)
-        masked_images = self.generate_mip_layers(image, depth, n)
+        masked_images = generate_mip_layers(image, depth, n)
         stylized_images = self.process_mip_layers(masked_images, style)
-        final_image = self.reconstruct_mip_image(stylized_images, depth, n)
+        final_image = reconstruct_mip_image(stylized_images, depth, n)
         return final_image, stylized_images, masked_images
+
+    def style_Dept(self, image, style):
+        """
+        Performs depth-guided style transfer using a single depth layer.
+
+        Args:
+            image (PIL.Image or np.array): The input image.
+            style (str): The style name.
+
+        Returns:
+            tuple: (final stylized image, masked depth image)
+        """
+        depth = self.get_depth_map(image)
+        try:
+            stylized_image = self.style_pipeline(image, depth, style)
+        except:
+            print("Style transfer model doesnt accept depth input, please change your model. Please try again.")
+        return stylized_image
