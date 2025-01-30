@@ -25,6 +25,7 @@ class ColourPalette:
         self.palette = None
         if palette_number is not None:
             self.set_palette(palette_number)
+            print(np.array(self.palette).shape)
 
     def set_palette(self, palette_number):
         """Sets the current palette."""
@@ -38,7 +39,7 @@ class ColourPalette:
         if not isinstance(image, np.ndarray):
             image = np.asarray(image)
         arr = knn_smoothing(image, num_colors)
-        self.palette = arr.tolist()
+        self.palette = np.sort(np.unique(arr.reshape(-1, arr.shape[2]), axis=0), axis=0)
 
 
     def _create_image(self, size, interpolate=False):
@@ -77,10 +78,6 @@ class ColourPalette:
     def display_palette(self, size, interpolate=False):
         """Displays the color palette as an image with or without interpolation."""
         return self._create_image(size, interpolate)
-
-    def get_palette_list(self):
-        """Returns the entire palette list."""
-        return self.palette_list
 
     def get_palette_list_display(self, size, interpolate=False):
         """Returns the entire palette list in display format."""
