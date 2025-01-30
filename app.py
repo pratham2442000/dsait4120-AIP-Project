@@ -276,11 +276,12 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
         else:
             edge_detect = False
 
-        output_image = pixel_art.process(image, pixel_size=p_size_slider, colour_palette=colour_palette_input,
+        output_image = pixel_art.process(output_image, pixel_size=p_size_slider, colour_palette=colour_palette_input,
                                          interpolate=p_colour_interpolate, edge_detect=edge_detect,
                                          edge_threshold=p_edge_slider)
     # Apply style image effect
     if list_of_effects[3] in checkbox_values and input_style:
+        #TODO: traditional style transfer
         output_image = input_style
 
     if list_of_effects[4] in checkbox_values:
@@ -298,14 +299,14 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
         w_edge = 2e1
         channel_attention = True # whether to apply channel attention when computing the content loss
 
-        if image and style_image1 and style_image2 and style_img_weight:
+        if output_image and style_image1 and style_image2 and style_img_weight:
             # With 2 style images we can have multi-style transfer
 
             style1 = Image.open(style_image1)
             style2 = Image.open(style_image2)
 
             style_weight = style_img_weight
-            output_image = run_multi_style_transfer(vgg_mean, vgg_std, image, style1, style2,
+            output_image = run_multi_style_transfer(vgg_mean, vgg_std, output_image, style1, style2,
                                                     num_steps=num_steps, random_init=random_init, w_style=w_style,
                                                     w_content=w_content, w_tv=w_tv, w_edge=w_edge,
                                                     channel_attention=channel_attention, style_img_weight=style_weight)
@@ -321,7 +322,7 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
         else:
             return None
 
-    else: # if text-based is not selected
+    else:
         if not image:
             return None
 
@@ -332,13 +333,8 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
     if list_of_effects[0] in checkbox_values:
         output_image = output_image.convert("L")
 
-    # # Apply slider-based effect
-    # if list_of_effects[2] in checkbox_values and slider_value is not None:
-    #     output_image = output_image.filter(ImageFilter.GaussianBlur(radius=slider_value))
-
         
     return output_image
-
 
 def apply_video_process(video_filepath, checkbox_values, slowmo_slider_input=None, interpolation_slider_input=None,
                         input_style=None, text_checkbox_values=None, text_box=None,
@@ -500,13 +496,12 @@ with gr.Blocks(css=css) as demo:
         checkbox_input = gr.CheckboxGroup(choices=list_of_effects, label="Apply Effects")
 
     # Effect-specific components (hidden by default)
-    with gr.Row() as THIS_ROW:
+    with gr.Row(visible=False) as THIS_ROW:
         input_style = gr.Image(label="Input Style", type="pil", visible=False)
-        slider_input = gr.Slider(0, 50, step=1, visible=False, label="Gaussian Blur Intensity (Slider)")
         style_image_weight = gr.Slider(minimum=0, maximum=1, step=0.1, value=0, visible=False, label="Style Image Weight")
 
     # Text Effect specific components (hidden by default, only shown when "Text-Based Effects" is selected in main effects)
-    with gr.Row() as TEXT_ROW:
+    with gr.Row(visible=False) as TEXT_ROW:
         text_specific_style_checkbox = gr.CheckboxGroup(choices=list_of_text_effects,
                                                         label="Choose your text-specific effects", visible=False)
         text_style_transfer_text_box = gr.Textbox(lines=1, label="Enter what style you want:", placeholder="fire",
@@ -516,7 +511,7 @@ with gr.Blocks(css=css) as demo:
         style_masking_text_box = gr.Textbox(lines=1, label="Enter what style you want to mask:", visible=False,
                                             placeholder="fire")
 
-    with gr.Row() as TEXT_OPTIONS_ROW:
+    with gr.Row(visible=False) as TEXT_OPTIONS_ROW:
         text_masked_transfer_edge_smoothing = gr.Slider(0, 20, value=5, step=1, visible=False,
                                                         label="Mask Edge Smoothing (Slider)")
         text_emoji_blur_strength = gr.Slider(0, 200, value=95, step=5, visible=False,
@@ -527,11 +522,11 @@ with gr.Blocks(css=css) as demo:
                                                label="Masked Style Strength (Slider)")
 
     # pixel art components (hidden by default, only shown when "Pixel Art" is selected in main effects)
-    with gr.Row() as PIXEL_ART:
+    with gr.Row(visible=False) as PIXEL_ART:
         p_size_slider = gr.Slider(0.01, 1, value=0.4, step=0.02, visible=False, label="Pixel Size Slider")
         p_checkbox = gr.CheckboxGroup(choices=list_pixel_art_effects, label="Pixel Art Effects", visible=False)
 
-    with gr.Row() as PIXEL_ART_OPTIONS:
+    with gr.Row(visible=False) as PIXEL_ART_OPTIONS:
         p_colour_dropbox = gr.Dropdown(choices=[i for i, _ in enumerate(colour_palette_list)], value=None,
                                        label="Colour Palette", visible=False)
         p_select_im = gr.Checkbox(label="Input Image", info="Select a image to extract colour from", visible=False,
@@ -541,11 +536,11 @@ with gr.Blocks(css=css) as demo:
                                            value=False)
         p_out = gr.Image(label="Output Image", type="pil", visible=False, width=20, height=100)
 
-    with gr.Row() as PIXEL_ART_COLOUR:
+    with gr.Row(visible=False) as PIXEL_ART_COLOUR:
         p_in = gr.Image(label="Input Image", type="pil", visible=False)
         p_in_slid = gr.Slider(0, 20, value=10, step=1, visible=False, label="Number of Colours")
 
-    with gr.Row() as PIXEL_ART_EDGE:
+    with gr.Row(visible=False) as PIXEL_ART_EDGE:
         p_edge_slider = gr.Slider(0, 100, value=50, step=1, visible=False, label="Edge Threshold")
 
     # Video-specific components (hidden by default, only shown when "Video" is selected in input type)
@@ -553,9 +548,9 @@ with gr.Blocks(css=css) as demo:
         slowmo_slider_input = gr.Slider(0.1, 2, value=1, step=0.1, label="Speed Multiplier (Slider)")
         interpolation_slider_input = gr.Slider(0, 5, step=1, label="Number of Interpolation Frames to Insert (Slider)")
 
-    with gr.Row() as STYLE_MIXING_ROW:
+    with gr.Row(visible=False) as STYLE_MIXING_ROW:
         style_image1 = gr.Image(label=f"Style Image 1", type="filepath", visible=False)
-        style_image2 = gr.Image(label=f"Style Image 1", type="filepath", visible=False)
+        style_image2 = gr.Image(label=f"Style Image 2", type="filepath", visible=False)
 
     # Start process row for images
     with gr.Row() as ADMIN_ROW:
@@ -577,8 +572,12 @@ with gr.Blocks(css=css) as demo:
             ([text], gr.Row),
             ([text], gr.Row),
             ([pixel], gr.Row),
+            ([pixel], gr.Row),
+            ([pixel], gr.Row),
+            ([pixel], gr.Row),
             ([pixel], gr.Slider),
             ([pixel], gr.CheckboxGroup),
+            ([mixed_style], gr.Row),
             ([mixed_style], gr.Number),
             ([mixed_style], gr.Image),
             ([mixed_style], gr.Image),
@@ -595,8 +594,8 @@ with gr.Blocks(css=css) as demo:
     checkbox_input.change(
         fn=update_style_visibility,
         inputs=checkbox_input,
-        outputs=[input_style, text_specific_style_checkbox, TEXT_ROW, TEXT_OPTIONS_ROW, PIXEL_ART, p_size_slider,
-                 p_checkbox, slider_input, style_image_weight, style_image1, style_image2]
+        outputs=[input_style, text_specific_style_checkbox, TEXT_ROW, TEXT_OPTIONS_ROW, PIXEL_ART, PIXEL_ART_OPTIONS, PIXEL_ART_COLOUR, PIXEL_ART_EDGE, p_size_slider,
+                 p_checkbox, STYLE_MIXING_ROW, style_image_weight, style_image1, style_image2]
     )
 
 
@@ -616,14 +615,10 @@ with gr.Blocks(css=css) as demo:
 
         # Handle custom sliders for specific text settings
         re_set += [
-            gr.Slider(visible=(
-                True if text_style_transfer in checkbox_values and text_location_masking in checkbox_values and text_style_masking not in checkbox_values else False)),
-            gr.Slider(visible=(
-                True if text_location_masking in checkbox_values and text_style_masking in checkbox_values else False)),
-            gr.Slider(visible=(True if (
-                                               text_location_masking in checkbox_values or text_style_transfer in checkbox_values) and text_style_masking in checkbox_values else False)),
-            gr.Slider(visible=(
-                True if text_style_transfer in checkbox_values and text_style_masking in checkbox_values else False)),
+            gr.Slider(visible=(True if text_style_transfer in checkbox_values and text_location_masking in checkbox_values and text_style_masking not in checkbox_values else False)),
+            gr.Slider(visible=(True if text_location_masking in checkbox_values and text_style_masking in checkbox_values else False)),
+            gr.Slider(visible=(True if (text_location_masking in checkbox_values or text_style_transfer in checkbox_values) and text_style_masking in checkbox_values else False)),
+            gr.Slider(visible=(True if text_style_transfer in checkbox_values and text_style_masking in checkbox_values else False)),
         ]
 
         return re_set
@@ -667,8 +662,7 @@ with gr.Blocks(css=css) as demo:
     p_checkbox.change(
         fn=update_pixel_art_visibility,
         inputs=p_checkbox,
-        outputs=[PIXEL_ART_OPTIONS, PIXEL_ART_COLOUR ,PIXEL_ART_EDGE, p_colour_dropbox, p_colour_interpolate, p_out, p_select_im,
-                 p_edge_slider],
+        outputs=[PIXEL_ART_OPTIONS, PIXEL_ART_COLOUR ,PIXEL_ART_EDGE, p_colour_dropbox, p_colour_interpolate, p_out, p_select_im, p_edge_slider],
     )
 
 
@@ -736,7 +730,7 @@ with gr.Blocks(css=css) as demo:
                 text_style_transfer_text_box, location_masking_text_box, style_masking_text_box,
                 text_masked_transfer_edge_smoothing, text_emoji_blur_strength, text_emoji_step_size,
                 text_masked_style_strength, p_size_slider, p_checkbox, p_colour_dropbox, p_colour_interpolate,
-                p_edge_slider, p_select_im, p_in, p_in_slid, slider_input, style_image_weight, style_image1, style_image2],
+                p_edge_slider, p_select_im, p_in, p_in_slid, style_image_weight, style_image1, style_image2],
         outputs=output_image
     )
 
