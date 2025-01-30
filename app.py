@@ -17,6 +17,8 @@ from text.EmojiMaskExtractor import EmojiMaskExtractor
 # Set up text related imports and models
 from text.FastTextTransfer import FastTextStyleTransfer
 from text.TextMaskExtractor import TextMaskExtractor
+from multi_style_transfer.run_style_transfer import run_multi_style_transfer
+from color_palette.ColorPaletteTransfer import ColorPaletteTransfer
 
 now = time.time()
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
@@ -68,10 +70,12 @@ This script includes examples of:
 """
 
 # List of available MAIN effects
-list_of_effects = ["Convert Output to Grayscale", "Text-Based Effects", "Pixel Art", "Style Tranfer TODO"]
+list_of_effects = ["Convert Output to Grayscale", "Text-Based Effects", "Pixel Art", "Style Tranfer TODO", "Mixed Style Transfer", "Color Palette Transfer"]
 text = list_of_effects[1]
 pixel = list_of_effects[2]
 style = list_of_effects[3]
+mixed_style = list_of_effects[4]
+color_palette = list_of_effects[5]
 
 # List of available text effects (visible if text style is selected)
 list_of_text_effects = [
@@ -93,7 +97,7 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
                         text_masked_transfer_edge_smoothing=None, text_emoji_blur_strength=None,
                         text_emoji_step_size=None, text_masked_style_strength=None, p_size_slider=0.4, p_checkbox=list,
                         p_colour_dropbox=0,
-                        p_colour_interpolate=False, p_edge_slider=50, p_select_im=False, p_in=None, p_in_slid=10):
+                        p_colour_interpolate=False, p_edge_slider=50, p_select_im=False, p_in=None, p_in_slid=10, style_img_weight=None, style_image1=None, style_image2=None):
     """
     Apply the selected image processing effects.
 
@@ -279,10 +283,60 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
     if list_of_effects[3] in checkbox_values and input_style:
         output_image = input_style
 
+    if list_of_effects[4] in checkbox_values:
+
+        # Define the channel-wise mean and standard deviation used for VGG training
+        vgg_mean = torch.tensor([0.485, 0.456, 0.406]).to(device)
+        vgg_std = torch.tensor([0.229, 0.224, 0.225]).to(device)
+
+        # Define hyperparameters with which to run the (multi-)style transfer
+        num_steps = 400
+        random_init = False
+        w_style = 5e5
+        w_content = 1
+        w_tv = 2e1
+        w_edge = 2e1
+        channel_attention = True # whether to apply channel attention when computing the content loss
+
+        if image and style_image1 and style_image2 and style_img_weight:
+            # With 2 style images we can have multi-style transfer
+
+            style1 = Image.open(style_image1)
+            style2 = Image.open(style_image2)
+
+            style_weight = style_img_weight
+            output_image = run_multi_style_transfer(vgg_mean, vgg_std, image, style1, style2,
+                                                    num_steps=num_steps, random_init=random_init, w_style=w_style,
+                                                    w_content=w_content, w_tv=w_tv, w_edge=w_edge,
+                                                    channel_attention=channel_attention, style_img_weight=style_weight)
+        else:
+            # For now return None
+            return None
+
+    if list_of_effects[5] in checkbox_values:
+
+        color_palette_transfer = ColorPaletteTransfer()
+        if image_filepath and input_style:
+            output_image = color_palette_transfer.color_transfer_pipeline(image_filepath, input_style)
+        else:
+            return None
+
+    else: # if text-based is not selected
+        if not image:
+            return None
+
+        # TODO: add more processes...
+
+
     # Apply grayscale effect
     if list_of_effects[0] in checkbox_values:
         output_image = output_image.convert("L")
 
+    # # Apply slider-based effect
+    # if list_of_effects[2] in checkbox_values and slider_value is not None:
+    #     output_image = output_image.filter(ImageFilter.GaussianBlur(radius=slider_value))
+
+        
     return output_image
 
 
@@ -448,6 +502,8 @@ with gr.Blocks(css=css) as demo:
     # Effect-specific components (hidden by default)
     with gr.Row() as THIS_ROW:
         input_style = gr.Image(label="Input Style", type="pil", visible=False)
+        slider_input = gr.Slider(0, 50, step=1, visible=False, label="Gaussian Blur Intensity (Slider)")
+        style_image_weight = gr.Slider(minimum=0, maximum=1, step=0.1, value=0, visible=False, label="Style Image Weight")
 
     # Text Effect specific components (hidden by default, only shown when "Text-Based Effects" is selected in main effects)
     with gr.Row() as TEXT_ROW:
@@ -497,6 +553,10 @@ with gr.Blocks(css=css) as demo:
         slowmo_slider_input = gr.Slider(0.1, 2, value=1, step=0.1, label="Speed Multiplier (Slider)")
         interpolation_slider_input = gr.Slider(0, 5, step=1, label="Number of Interpolation Frames to Insert (Slider)")
 
+    with gr.Row() as STYLE_MIXING_ROW:
+        style_image1 = gr.Image(label=f"Style Image 1", type="filepath", visible=False)
+        style_image2 = gr.Image(label=f"Style Image 1", type="filepath", visible=False)
+
     # Start process row for images
     with gr.Row() as ADMIN_ROW:
         start_button = gr.Button("Start Processing Image")
@@ -512,17 +572,20 @@ with gr.Blocks(css=css) as demo:
         #TODO: Add new effect components here.
         """
         component_mapping = [
-            (style, gr.Image),
-            (text, gr.CheckboxGroup),
-            (text, gr.Row),
-            (text, gr.Row),
-            (pixel, gr.Row),
-            (pixel, gr.Slider),
-            (pixel, gr.CheckboxGroup),
+            ([style], gr.Image),
+            ([text], gr.CheckboxGroup),
+            ([text], gr.Row),
+            ([text], gr.Row),
+            ([pixel], gr.Row),
+            ([pixel], gr.Slider),
+            ([pixel], gr.CheckboxGroup),
+            ([mixed_style], gr.Number),
+            ([mixed_style], gr.Image),
+            ([mixed_style], gr.Image),
         ]
 
         re_set = [
-            component_class(visible=(condition_list in checkbox_values))
+            component_class(visible=(any(elem in checkbox_values for elem in condition_list)))
             for condition_list, component_class in component_mapping
         ]
         return re_set
@@ -533,7 +596,7 @@ with gr.Blocks(css=css) as demo:
         fn=update_style_visibility,
         inputs=checkbox_input,
         outputs=[input_style, text_specific_style_checkbox, TEXT_ROW, TEXT_OPTIONS_ROW, PIXEL_ART, p_size_slider,
-                 p_checkbox],
+                 p_checkbox, slider_input, style_image_weight, style_image1, style_image2]
     )
 
 
@@ -673,7 +736,7 @@ with gr.Blocks(css=css) as demo:
                 text_style_transfer_text_box, location_masking_text_box, style_masking_text_box,
                 text_masked_transfer_edge_smoothing, text_emoji_blur_strength, text_emoji_step_size,
                 text_masked_style_strength, p_size_slider, p_checkbox, p_colour_dropbox, p_colour_interpolate,
-                p_edge_slider, p_select_im, p_in, p_in_slid],
+                p_edge_slider, p_select_im, p_in, p_in_slid, slider_input, style_image_weight, style_image1, style_image2],
         outputs=output_image
     )
 
@@ -713,3 +776,5 @@ with gr.Blocks(css=css) as demo:
 if __name__ == "__main__":
     demo.launch(show_error=True, show_api=False)
     video_temp_dir.cleanup()  # clean up temporary directory used for processed videos
+
+

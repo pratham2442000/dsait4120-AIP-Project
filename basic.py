@@ -9,6 +9,7 @@ from text.TextMaskExtractor import TextMaskExtractor
 from text.EmojiMaskExtractor import EmojiMaskExtractor
 from segmentation_style_transfer import segmentation_style_transfer
 from emoji_segmentation_style_transfer import _merge_content_style_segmentation_masks, emoji_segmentation_style_transfer
+from style_transfer.run_style_transfer import run_style_transfer
 
 #add stuff here, current if only accepts one image at a time
 processing_options = [
@@ -41,7 +42,7 @@ class App(tk.Tk):
         self.open_button.pack(pady=10)
 
         paddings = {'padx': 5, 'pady': 5}
-        self.processing_var = tk.StringVar(value="Style Transfer")
+        self.processing_var = tk.StringVar(value="Open Image Processing Menu")
         self.processing_menu = tk.OptionMenu(self, self.processing_var, *processing_options, command=self.option_printer)
         self.processing_menu.pack(pady=10)
         self.output_label = ttk.Label(self, foreground='red')
@@ -81,6 +82,9 @@ class App(tk.Tk):
         self.style_strength_slider.set(1.5)  # Default value
         self.style_strength_slider.pack_forget()  # Initially hidden
 
+        self.style_mixing_sliders = []
+        self.style_mixing_labels = []
+
     def option_printer(self, value):
         if value == "Style Transfer":
             self.output_label['text'] = "Please select Image and Style Image in the order"
@@ -88,50 +92,65 @@ class App(tk.Tk):
             self.hide_mask_style_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
             self.hide_slider()
+            self.hide_all_style_mixing_sliders()
         elif value == "Depth Map Based Style Transfer":
             self.output_label['text'] = "Please select Image, Depth Map and Style Image in the order"
             self.hide_style_text_prompt()
             self.hide_mask_text_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
             self.hide_slider()
+            self.hide_all_style_mixing_sliders()
         elif value == "Text-Prompt Based Style Tranfer":
             self.output_label['text'] = "Please type your style prompt and select an input image in that order"
             self.show_style_text_prompt()
             self.hide_mask_text_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
             self.hide_slider()
+            self.hide_all_style_mixing_sliders()
         elif value == "Text-Prompt Based Location Masking":
             self.output_label['text'] = "Please type your desired object to mask as a prompt and select an input image in that order"
             self.hide_style_text_prompt()
             self.show_mask_text_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
             self.hide_slider()
+            self.hide_all_style_mixing_sliders()
         elif value == "Text-Based Masked Style Transfer":
             self.output_label['text'] = "Please type your desired style and object to mask as a prompt and select an input image in that order"
             self.show_style_text_prompt()
             self.show_mask_text_prompt()
             self.edge_smoothing_checkbox.pack(pady=5)  # Show checkbox
             self.hide_slider()
+            self.hide_all_style_mixing_sliders()
         elif value == "Emoji-Based Text Mask Generation":
             self.output_label['text'] = "Please type your desired style to create a mask for based on emojis"
             self.show_style_text_prompt()
             self.hide_mask_text_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
             self.hide_slider()
+            self.hide_all_style_mixing_sliders()
         elif value == "Text-Prompt Emoji-Based Location Masking":
             self.output_label['text'] = "Please type your desired style and object to mask as a prompt and select an input image in that order"
             self.show_style_text_prompt()
             self.show_mask_text_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
             self.hide_slider()
+            self.hide_all_style_mixing_sliders()
         elif value == "Text-Prompt Emoji-Location-Based Masked Style Transfer":
             self.output_label['text'] = "Please type your desired style and object to mask as a prompt and select an input image in that order"
             self.show_style_text_prompt()
             self.show_mask_text_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
             self.show_slider()
+            self.hide_all_style_mixing_sliders()
         elif value == "Grayscale":
             self.output_label['text'] = "Please select Image"
+            self.hide_style_text_prompt()
+            self.hide_mask_text_prompt()
+            self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
+            self.hide_slider()
+            self.hide_all_style_mixing_sliders()
+        elif value == "Mixed Style Transfer":
+            self.output_label['text'] = "Please select Image and (one or) multiple Style Images in that order"
             self.hide_style_text_prompt()
             self.hide_mask_text_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
@@ -142,6 +161,7 @@ class App(tk.Tk):
             self.hide_mask_text_prompt()
             self.edge_smoothing_checkbox.pack_forget()  # Hide checkbox
             self.hide_slider()
+            self.hide_all_style_mixing_sliders()
 
     def hide_style_text_prompt(self):
         self.style_text_prompt_label.pack_forget()
@@ -163,9 +183,25 @@ class App(tk.Tk):
         self.style_strength_label.pack_forget()
         self.style_strength_slider.pack_forget()
 
+    def hide_all_style_mixing_sliders(self):
+        for slider in self.style_mixing_sliders:
+            slider.pack_forget()
+
     def show_slider(self):
         self.style_strength_label.pack(pady=5)
         self.style_strength_slider.pack(pady=5)
+
+    def show_all_style_mixing_sliders(self, no_of_sliders):
+        for i in range(no_of_sliders):
+            slider = ttk.Scale(self, from_=0.0, to=1.0, orient="horizontal")
+            label = ttk.Label(self, text=f"Style Strength for Image {i}:")
+            self.style_mixing_sliders.append(slider)
+            self.style_mixing_labels.append(label)
+        for slider in self.style_mixing_sliders:
+            slider.pack(pady=5)
+        for label in self.style_mixing_labels:
+            label.pack(pady=5)
+
 
     def update_slider_label(self, val):
         # Update the style strength label based on the slider value
@@ -227,6 +263,11 @@ class App(tk.Tk):
                     processed_img = emoji_segmentation_style_transfer(img, processed_img, mask, emoji_mask, style_strength=style_strength)
                 elif process_type == "Grayscale":
                     processed_img = ImageOps.grayscale(img)
+                elif process_type == "Mixed Style Transfer":
+                    style_images = []
+                    for i in range(1, len(file_path)):
+                        style_images.append(Image.open(file_path[i]))
+                    self.show_all_style_mixing_sliders(len(style_images))
                 else:
                     processed_img = img
 
