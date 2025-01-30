@@ -46,9 +46,9 @@ def run_multi_style_transfer(vgg_mean, vgg_std, content_img, style_img1, style_i
     content_layers = ['conv4_2']
     style_layers = ['conv1_1', 'conv2_1', 'conv3_1', 'conv4_1', 'conv5_1']
 
-    content_img = PIL_to_tensor(content_img)
-    style_img1 = PIL_to_tensor(style_img1)
-    style_img2 = PIL_to_tensor(style_img2)
+    content_img = PIL_to_tensor(content_img).to(device)
+    style_img1 = PIL_to_tensor(style_img1).to(device)
+    style_img2 = PIL_to_tensor(style_img2).to(device)
 
     # Initialize Model
     model = Vgg19(content_layers, style_layers, device)
@@ -140,6 +140,6 @@ def run_multi_style_transfer(vgg_mean, vgg_std, content_img, style_img1, style_i
         optim_img.clamp_(0, 1)
 
     optim_img = optim_img.squeeze(0)
-    optim_img = transforms.ToPILImage()(optim_img)
+    optim_img = transforms.ToPILImage()(optim_img.to('cpu'))
 
     return optim_img
