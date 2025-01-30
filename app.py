@@ -255,10 +255,7 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
                                                                   step_size_multiplier=step_size_multiplier)
             output_image = Image.fromarray((merged_mask * 255).astype(np.uint8)).convert("L")
 
-        else:  # current text options are valid
-            return None
-
-    if list_of_effects[2] in checkbox_values:
+    if list_of_effects[2] in checkbox_values and image:
 
         if list_pixel_art_effects[0] in p_checkbox:
             if p_select_im:
@@ -276,9 +273,76 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
         else:
             edge_detect = False
 
-        output_image = pixel_art.process(output_image, pixel_size=p_size_slider, colour_palette=colour_palette_input,
-                                         interpolate=p_colour_interpolate, edge_detect=edge_detect,
-                                         edge_threshold=p_edge_slider)
+        if list_of_effects[1] in checkbox_values: # user has selected text-based as well as pixel art
+            if list_of_text_effects[1] in text_checkbox_values and list_of_text_effects[0] not in text_checkbox_values and list_of_text_effects[2] not in text_checkbox_values:
+                # Want to do text based masking without texture or transfer
+                content_mask_prompt = text_location_box
+                edge_smoothing = text_masked_transfer_edge_smoothing if text_masked_transfer_edge_smoothing else 5
+                if not content_mask_prompt:
+                    # Ensure prompts are complete
+                    return None
+                
+                # Get mask
+                mask = mask_extractor.perform_mask_extraction(image_filepath, content_mask_prompt)
+                # Get overall pixel art image from ORIGINAL image
+                pixel_image = pixel_art.process(image, pixel_size=p_size_slider, colour_palette=colour_palette_input,
+                                                interpolate=p_colour_interpolate, edge_detect=edge_detect,
+                                                edge_threshold=p_edge_slider)
+                # Merge original image with pixel art image
+                output_image = segmentation_style_transfer(image, pixel_image, mask, edge_smoothing=edge_smoothing)
+            elif list_of_text_effects[2] in text_checkbox_values and list_of_text_effects[0] not in text_checkbox_values and list_of_text_effects[1] not in text_checkbox_values:
+                # Want to do text based texture masking without location
+                style_mask_prompt = text_style_masking_box
+                blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 95
+                step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0.5
+                style_strength = text_masked_style_strength if text_masked_style_strength else 1.5
+                if not style_mask_prompt:
+                    # Ensure prompts are complete
+                    return None
+
+                # Get overall pixel art image from ORIGINAL image
+                pixel_image = pixel_art.process(image, pixel_size=p_size_slider, colour_palette=colour_palette_input,
+                                                interpolate=p_colour_interpolate, edge_detect=edge_detect,
+                                                edge_threshold=p_edge_slider)
+                # Get texture mask
+                emoji_mask = emoji_mask_extractor.perform_emoji_mask_extraction(style_mask_prompt)
+                mask = np.ones_like(pixel_image)[:, :, 0]
+                output_image = emoji_segmentation_style_transfer(image, pixel_image, mask, emoji_mask,
+                                                                blur_strength=blur_strength,
+                                                                step_size_multiplier=step_size_multiplier,
+                                                                style_strength=style_strength)
+            elif list_of_text_effects[2] in text_checkbox_values and list_of_text_effects[1] in text_checkbox_values and list_of_text_effects[0] not in text_checkbox_values:
+                # Want to do text based location masking with texture!
+                content_mask_prompt = text_location_box
+                style_mask_prompt = text_style_masking_box
+                blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 95
+                step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0.5
+                style_strength = text_masked_style_strength if text_masked_style_strength else 1.5
+                if not content_mask_prompt or not style_mask_prompt:
+                    # Ensure prompts are complete
+                    return None
+                
+                # Get overall pixel art image from ORIGINAL image
+                pixel_image = pixel_art.process(image, pixel_size=p_size_slider, colour_palette=colour_palette_input,
+                                                interpolate=p_colour_interpolate, edge_detect=edge_detect,
+                                                edge_threshold=p_edge_slider)
+
+                mask = mask_extractor.perform_mask_extraction(image_filepath, content_mask_prompt)
+                emoji_mask = emoji_mask_extractor.perform_emoji_mask_extraction(style_mask_prompt)
+                output_image = emoji_segmentation_style_transfer(image, pixel_image, mask, emoji_mask,
+                                                                blur_strength=blur_strength,
+                                                                step_size_multiplier=step_size_multiplier,
+                                                                style_strength=style_strength)
+            else:
+                # Text transfer was done on the image, simply do pixel art on the completed text image!
+                output_image = pixel_art.process(output_image, pixel_size=p_size_slider, colour_palette=colour_palette_input,
+                                                interpolate=p_colour_interpolate, edge_detect=edge_detect,
+                                                edge_threshold=p_edge_slider)
+        else: # text-based was not selected, do normal pixel art on whatever image appears
+            output_image = pixel_art.process(output_image, pixel_size=p_size_slider, colour_palette=colour_palette_input,
+                                                interpolate=p_colour_interpolate, edge_detect=edge_detect,
+                                                edge_threshold=p_edge_slider)
+
     # Apply style image effect
     if list_of_effects[3] in checkbox_values and input_style:
         #TODO: traditional style transfer
