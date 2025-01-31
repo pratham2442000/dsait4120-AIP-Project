@@ -9,7 +9,7 @@ import torch
 from PIL import Image
 import time
 
-from components.pixel_art.colour_pallet import ColourPalette
+from components.pixel_art.colour_palette import ColourPalette
 from components.pixel_art.pixel_art import PixelArt
 from text.emoji_segmentation_style_transfer import _merge_content_style_segmentation_masks, emoji_segmentation_style_transfer
 from text.segmentation_style_transfer import segmentation_style_transfer

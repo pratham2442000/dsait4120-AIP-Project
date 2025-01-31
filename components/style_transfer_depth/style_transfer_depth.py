@@ -2,6 +2,7 @@ from transformers import pipeline
 import numpy as np
 from PIL import Image
 from components.style_transfer_depth.util import generate_mip_layers, reconstruct_mip_image
+from components.style_transfer_depth.Style_a3 import StyleA3
 
 
 class DepthStyle:
@@ -9,14 +10,15 @@ class DepthStyle:
     A class that performs depth-guided style transfer using a depth estimation model and a style transfer model.
     """
 
-    def __init__(self):
+    def __init__(self, device="cpu"):
         """
         Initializes the DepthStyle class by loading the necessary models.
         """
         print("Loading Depth models...")
         self.depth_pipeline = pipeline(task="depth-estimation", model="depth-anything/Depth-Anything-V2-Small-hf")
         print("Loading Style Transfer models...")
-        self.style_pipeline = None
+        self.style_model = StyleA3(device=device)
+        self.style_pipeline = self.style_model.style_transfer
 
     def get_depth_map(self, image):
         """
@@ -42,7 +44,7 @@ class DepthStyle:
         Returns:
             PIL.Image: The stylized image.
         """
-        stylized_image = self.style_pipeline(image, style)
+        stylized_image = self.style_pipeline(style, image)
         return stylized_image
 
     def process_mip_layers(self, masked_images, style):

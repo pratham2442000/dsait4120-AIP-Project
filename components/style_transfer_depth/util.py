@@ -81,26 +81,17 @@ def seed_everything(seed):
     torch.manual_seed(seed)
     random.seed(seed)
 
-def image_loader(img, img_size=128, device='cpu'):
-    img = transforms.Resize((img_size, img_size))(img)
+def image_loader(img, device='cpu'):
     img = transforms.ToTensor()(img)
     img = img.unsqueeze(0)
     return img.to(device, torch.float)
 
-def save_image(tensor, title=None, out_folder=None):
-    assert out_folder is not None and title is not None
-    plt.figure()
+def save_image(tensor):
     img = tensor.cpu().clone()
     img = img.squeeze(0)
     img = transforms.ToPILImage()(img)
-    plt.imshow(img)
-    plt.axis('off')
-    plt.title(title)
+    return img
 
-    fig_path = os.path.join(out_folder, f'{title}.png')
-    plt.savefig(fig_path, bbox_inches='tight')
-
-    plt.close()
 
 class Vgg19(torch.nn.Module):
     def __init__(self, content_layers, style_layers, device):
@@ -219,7 +210,6 @@ def content_loss(input_features, content_features, content_layers):
 
     return content_loss_internal
 
-
 def gram_matrix(x):
     """ Calculates the gram matrix for a given feature matrix.
 
@@ -237,8 +227,7 @@ def gram_matrix(x):
 
     return gram_matrix
 
-
-def style_loss(input_features, style_features, style_mask ,style_layers):
+def style_loss(input_features, style_features, style_layers):
     """ Calculates the style loss as in Gatys et al. 2016.
 
     # Parameters:
@@ -253,21 +242,13 @@ def style_loss(input_features, style_features, style_mask ,style_layers):
 
     # Returns the style loss, a torch.tensor of size (1)
     """
-    # TODO: 3.1 Implement the style loss given the input feature volume and the
-    # style feature volume. Note that:
-    # - Only the layers given in style_layers should be used for calculating this loss.
-    # - Normalize the loss by the number of layers.
-    # - Implement the gram_matrix function.
 
     style_loss = 0.0
     for layer in style_layers:
         input_gram = gram_matrix(input_features[layer])
         style_gram = gram_matrix(style_features[layer])
 
-        mask_resized = torch.nn.functional.interpolate(
-            style_mask, size=input_gram.shape[-2:], mode='bilinear', align_corners=False
-        )
-        loss = torch.nn.functional.mse_loss(input_gram * mask_resized, style_gram * mask_resized)
+        loss = torch.nn.functional.mse_loss(input_gram, style_gram)
         style_loss += loss
     style_loss = style_loss / len(style_layers)
 
@@ -342,4 +323,16 @@ def edge_loss(img1, img2):
     # Returns the edge loss, a torch.tensor of size (1)
     """
     mse_loss = torch.nn.functional.mse_loss(img1, img2)
+    return mse_loss
+
+def depth_loss(depth_img, depth_target):
+    """ Calculates the depth loss based on the mean squared error between the two images.
+
+    # Parameters:
+        @depth_img (1,1,H,W)
+        @depth_target (1,1,H,W)
+
+    # Returns the depth loss, a torch.tensor of size (1)
+    """
+    mse_loss = torch.nn.functional.mse_loss(depth_img, depth_target)
     return mse_loss

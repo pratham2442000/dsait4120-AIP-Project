@@ -1,9 +1,10 @@
 import torch
 import torchvision.transforms as transforms
 from components.style_transfer_depth.util import *
+from transformers import pipeline
 
 class StyleA3:
-    def __init__(self, device, print_iter=50, num_steps=500, w_style=5e5, w_content=1, w_tv=2e1, w_edge=2e1, random_init=True):
+    def __init__(self, device, print_iter=50, num_steps=500, w_style=5e5, w_content=1, w_tv=2e1, w_edge=2e1, w_depth=1,random_init=True):
         """
 
         :param device:
@@ -17,36 +18,43 @@ class StyleA3:
         self.w_content = w_content
         self.w_tv = w_tv
         self.w_edge = w_edge
+        self.w_depth = w_depth
         self.content_layers = ['conv4_2']
         self.style_layers = ['conv1_1', 'conv2_1', 'conv3_1', 'conv4_1', 'conv5_1']
         self.vgg_mean = torch.tensor([0.485, 0.456, 0.406]).to(device)
         self.vgg_std = torch.tensor([0.485, 0.224, 0.225]).to(device)
         self.random_init = random_init
+        self.depth_pipeline = pipeline(task="depth-estimation", model="depth-anything/Depth-Anything-V2-Small-hf")
 
-    def run_style_transfer(self, style, content, depth):
+
+    def _get_depth_map(self, image):
+
+        depth = self.depth_pipeline(image)["depth"]
+        return Image.fromarray(np.asarray(depth))
+
+    def _run_style_transfer(self, style, content):
         """ Neural Style Transfer optmization procedure for a single style image.
 
         # Parameters:
             style (PIL.Image): Style image
             content (PIL.Image): Content image
-            depth (PIL.Image): Depth image
 
         # Returns the style-transferred image
         """
 
         style_img = image_loader(style, device=self.device)
         content_img = image_loader(content, device=self.device)
-        depth_img = image_loader(depth, device=self.device)
-
+        depth_img = image_loader(self._get_depth_map(content), device=self.device)
         # Initialize Model
         model = Vgg19(self.content_layers, self.style_layers, self.device)
 
 
         normed_style_img = normalize(style_img, self.vgg_mean, self.vgg_std)
         normed_content_img = normalize(content_img, self.vgg_mean, self.vgg_std)
-        normed_depth_img = normalize(depth_img, self.vgg_mean, self.vgg_std)
+        normed_depth_img = (depth_img - depth_img.min()) / (depth_img.max() - depth_img.min())
 
-        style_mask = 1 - normed_depth_img
+        if self.w_depth > 0:
+            target_depth_img = normed_depth_img.detach()
 
         if self.w_edge > 0:
             target_gradient_img = get_gradient_imgs(to_grayscale(normed_content_img)).detach()
@@ -91,7 +99,7 @@ class StyleA3:
 
                 s_loss = 0
                 if self.w_style > 0:
-                    s_loss = self.w_style * style_loss(input_features, style_features, style_mask , self.style_layers)
+                    s_loss = self.w_style * style_loss(input_features, style_features , self.style_layers)
 
                 tv_loss = 0
                 if self.w_tv > 0:
@@ -102,15 +110,21 @@ class StyleA3:
                     gradient_optim = get_gradient_imgs(to_grayscale(optim_img))
                     e_loss = self.w_edge * edge_loss(target_gradient_img, gradient_optim)
 
+                d_loss = 0
+                if self.w_depth > 0:
+                    depth_optim = image_loader(self._get_depth_map(save_image(optim_img)), device=self.device)
+                    depth_optim = (depth_optim - depth_optim.min()) / (depth_optim.max() - depth_optim.min())
+                    d_loss = self.w_depth * depth_loss(depth_optim, target_depth_img)
+
                 # Sum up the losses and do a backward pass
-                loss = loss + s_loss + c_loss + tv_loss + e_loss
+                loss = loss + s_loss + c_loss + tv_loss + e_loss + d_loss
                 loss.backward()
 
                 # Print losses every 50 iterations
                 iter[0] += 1
                 if iter[0] % self.print_iter == 0:
                     print(
-                        f'iter {iter[0]}: Content Loss: {c_loss.item():4f} | Style Loss: {s_loss.item():4f} | TV Loss: {tv_loss.item():4f} | Edge Loss: {e_loss.item():4f}')
+                        f'iter {iter[0]}: Content Loss: {c_loss.item():4f} | Style Loss: {s_loss.item():4f} | TV Loss: {tv_loss.item():4f} | Edge Loss: {e_loss.item():4f} | Depth Loss: {d_loss:4f}')
 
                 return loss
 
@@ -123,5 +137,12 @@ class StyleA3:
 
         return optim_img, target_gradient_img
 
-
+    def style_transfer(self, style, content):
+        """
+        :param style: PIL.Image
+        :param content: PIL.Image
+        :return: PIL.Image
+        """
+        optim_img, _ = self._run_style_transfer(style, content)
+        return save_image(optim_img)
 
