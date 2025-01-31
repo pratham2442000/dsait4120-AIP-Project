@@ -1,4 +1,4 @@
-## If this foler is empty make sure to install the model files!
+## If this folder is empty make sure to install the model files!
 
 ### Download/Unzip Model files
 
