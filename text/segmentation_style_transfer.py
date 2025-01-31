@@ -73,7 +73,6 @@ def _edge_smoothing(content_array, style_array, segmentation_mask, blur_strength
     Returns:
         merged_array (NP array): array of the merged style and content images according to the mask
     """
-    print(f"In edge smoothing! {blur_strength}")
     # Make sure blur strength is odd
     if blur_strength % 2 != 1:
         blur_strength += 1
