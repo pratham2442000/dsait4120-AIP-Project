@@ -81,3 +81,19 @@ The underlying functionality of this component is included in `multi_style_trans
 - channel attention is implemented in `multi_style_transfer/ChannelAttention.py`
 - the style mixing is implemented in `multi_style_transfer/StyleMixer.py`
 - the rest of the files implement style transfer as in Assignment 3
+
+### Pixel Art
+Pixel art code in `app.py` is implemented by calling fuction at 356.
+The underlying functionality of this component is included in `components/pixel_art/`:
+- `pixel_art.py` contains the code for the class that generates pixel art from an image
+- `colour_palette.py` contains the code for the class that generates a colour palette and related functions
+- `utils.py` contains some common code 
+- `pixel_art_refrence.png` is the reference image for the pixel art and how i want it to look like 
+- `100.json` is the list of colour pallets combined from [repo](https://github.com/Experience-Monks/nice-color-palettes) and [repo](https://github.com/thiagodnf/color-palettes/blob/master/data/palettes.json)
+
+### Depth Style Transfer
+Depth style transfer code in `app.py` is implemented by calling fuction at 356.
+The underlying functionality of this component is included in `components/depth_style_transfer/`:
+- `depth_style_transfer.py` contains the code for the class that generates depth style transfer from an image
+- 'style_a3.py' contains the code for the class that generates style transfer as in Assignment 3 but with depth loss modification
+- `utils.py` contains some extra code like the loss functions etc.

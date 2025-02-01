@@ -1,7 +1,8 @@
-import torch
-import torchvision.transforms as transforms
-from components.style_transfer_depth.util import *
 from transformers import pipeline
+import torch.optim as optim
+
+from components.style_transfer_depth.util import *
+
 
 class StyleA3:
     def __init__(self, device, print_iter=50, num_steps=500, w_style=5e5, w_content=1, w_tv=2e1, w_edge=2e1, w_depth=0,random_init=True):
@@ -21,8 +22,8 @@ class StyleA3:
         self.w_depth = w_depth
         self.content_layers = ['conv4_2']
         self.style_layers = ['conv1_1', 'conv2_1', 'conv3_1', 'conv4_1', 'conv5_1']
-        self.vgg_mean = torch.tensor([0.485, 0.456, 0.406]).to(device)
-        self.vgg_std = torch.tensor([0.485, 0.224, 0.225]).to(device)
+        self.vgg_mean = torch.tensor([0.485, 0.456, 0.406]).to(self.device)
+        self.vgg_std = torch.tensor([0.485, 0.224, 0.225]).to(self.device)
         self.random_init = random_init
         self.depth_pipeline = pipeline(task="depth-estimation", model="depth-anything/Depth-Anything-V2-Small-hf")
 

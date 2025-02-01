@@ -54,7 +54,7 @@ class ColorPaletteTransfer():
         output_3d = self.to_3d(output, final_shape)
         output_3d = torch.clamp(output_3d, min=0.0, max=1.0)
 
-        return transforms.ToPILImage()(output_3d)
+        return transforms.ToPILImage()(output_3d.detach())
 
 
     def color_transfer(self, source_img, target_img):

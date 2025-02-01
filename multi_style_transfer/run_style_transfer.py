@@ -150,7 +150,6 @@ def run_multi_style_transfer(vgg_mean, vgg_std, content_img, num_steps, random_i
     with torch.no_grad():
         optim_img.clamp_(0, 1)
 
-    optim_img = optim_img.squeeze(0)
-    optim_img = transforms.ToPILImage()(optim_img.to('cpu'))
+    optim_img = transforms.ToPILImage()(optim_img.cpu().clone().squeeze(0))
 
     return optim_img

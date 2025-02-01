@@ -18,6 +18,7 @@ class DepthStyle:
         self.depth_pipeline = pipeline(task="depth-estimation", model="depth-anything/Depth-Anything-V2-Small-hf")
         print("Loading Style Transfer models...")
         self.style_model = StyleA3(device=device)
+        print(f"DepthStyle initialized on {device}")
         self.style_pipeline = self.style_model.style_transfer
 
     def get_depth_map(self, image):
@@ -87,8 +88,21 @@ class DepthStyle:
             style (str): The style name.
 
         Returns:
-            tuple: (final stylized image, masked depth image)
+            PIL.Image: final stylized image
         """
 
-        stylized_image = self.style_pipeline(image, style, depth=True)
+        stylized_image = self.style_pipeline(style, image, depth=True)
         return stylized_image
+
+    def depth_split(self, image, n=2):
+        """
+        Processes the depth map of an image.
+
+        Args:
+            image (PIL.Image or np.array): The input image.
+
+        Returns:
+            np.array: The spit depth map.
+        """
+        depth = self.get_depth_map(image)
+        return generate_mip_layers(image, np.asarray(depth),  n)
