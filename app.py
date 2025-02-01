@@ -130,13 +130,13 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
     """
     # Load image in from filepath
     image = None
+    output_image = None
     if image_filepath:
         image = Image.open(image_filepath)
         output_image = image.copy()
 
     if list_of_effects[1] in checkbox_values:  # if text-based is selected
-        if not image and list_of_text_effects[1] not in text_checkbox_values and list_of_text_effects[
-            2] not in text_checkbox_values:
+        if not image and list_of_text_effects[1] not in text_checkbox_values and list_of_text_effects[2] not in text_checkbox_values:
             # No input image, no input content mask, no input style mask: return nothing
             return None
 
@@ -426,12 +426,8 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
             # If either the input image or the style image is missing, return None
             return None
 
-    else:
-        if not image:
-            return None
-
-        # TODO: add more processes...
-
+    if not output_image:
+        return None
 
     # Apply grayscale effect
     if list_of_effects[0] in checkbox_values:
