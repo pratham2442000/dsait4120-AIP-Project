@@ -4,13 +4,6 @@ from torch import Tensor
 import torch.nn.functional as F
 import numpy as np
 
-def min_max_scaling(list):
-    return [(x - min(list)) / (max(list) - min(list)) for x in list]
-
-def channel_norm(tensor, mean, std):
-    return (tensor - mean.unsqueeze(2).unsqueeze(2)) / std.unsqueeze(2).unsqueeze(2)
-
-
 class StyleMixer():
     def __init__(self, style_feat_list:List[Tensor], style_feat_weight:float):
         """"
@@ -27,12 +20,11 @@ class StyleMixer():
         self.style_feat_list = [copy.deepcopy(style1), copy.deepcopy(style2)]
 
         # Ensure that the weights sum to 1
-        self.style_feat_weights = [style_feat_weight, 1 - style_feat_weight]
+        self.style_feat_weights = [1 - style_feat_weight, style_feat_weight]
 
     def mix(self):
         # Mix all given styles into a single feature matrix
         # Result size: [1, C, H, W]
-
         midpoint_shape = tuple(
             np.array(self.style_feat_list[0].shape[2:]) + np.array(self.style_feat_list[1].shape[2:]) // 2)
 

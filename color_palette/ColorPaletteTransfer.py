@@ -32,8 +32,8 @@ class ColorPaletteTransfer():
         """
 
         # Ensure that the input images are in RGB format
-        source_img = transforms.ToTensor()(Image.open(source_img_filepath).convert('RGB'))
-        target_img = transforms.ToTensor()(target_img_filepath.convert('RGB'))
+        source_img = transforms.ToTensor()(source_img_filepath.convert('RGB'))
+        target_img = transforms.ToTensor()(Image.open(target_img_filepath).convert('RGB'))
 
         # Pre-process the source and target images
         source_img = torch.clamp(source_img, min=1e-6, max=1.0)

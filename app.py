@@ -70,7 +70,7 @@ This script includes examples of:
 """
 
 # List of available MAIN effects
-list_of_effects = ["Convert Output to Grayscale", "Text-Based Effects", "Pixel Art", "Style Tranfer TODO", "Mixed Style Transfer", "Color Palette Transfer"]
+list_of_effects = ["Convert Output to Grayscale", "Text-Based Effects", "Pixel Art", "Style Transfer", "Style Mixing", "Color Palette Transfer"]
 text = list_of_effects[1]
 pixel = list_of_effects[2]
 style = list_of_effects[3]
@@ -99,8 +99,8 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
                         text_masked_transfer_edge_smoothing=None, text_emoji_blur_strength=None,
                         text_emoji_step_size=None, text_masked_style_strength=None, p_size_slider=0.4, p_checkbox=list,
                         p_colour_dropbox=0,
-                        p_colour_interpolate=False, p_edge_slider=50, p_select_im=False, p_in=None, p_in_slid=10, style_img_weight=None, style_image1=None, style_image2=None,
-                        channel_att=None):
+                        p_colour_interpolate=False, p_edge_slider=50, p_select_im=False, p_in=None, p_in_slid=10,
+                        style_img_weight=None, style_image1=None, style_image2=None, color_palette_style=None):
     """
     Apply the selected image processing effects.
 
@@ -363,11 +363,11 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
         channel_attention = False  # whether to apply channel attention when computing the content loss
 
         if output_image and input_style:
-            style = Image.open(input_style)
             output_image = run_multi_style_transfer(vgg_mean, vgg_std, output_image,
                                                     num_steps=num_steps, random_init=random_init, w_style=w_style,
                                                     w_content=w_content, w_tv=w_tv, w_edge=w_edge,
-                                                    channel_attention=channel_attention, style_img1=style, device=device)
+                                                    channel_attention=channel_attention, style_img1=input_style,
+                                                    device=device)
         else:
             # If either the content or the style image is missing, do not apply style transfer
             return None
@@ -390,7 +390,6 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
 
         if output_image and style_image1 and style_image2 and style_img_weight:
             # With 2 style images we can have multi-style transfer
-
             style1 = Image.open(style_image1)
             style2 = Image.open(style_image2)
 
@@ -421,9 +420,10 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
     if list_of_effects[5] in checkbox_values:
         # Implement color palette transfer
         color_palette_transfer = ColorPaletteTransfer()
-        if image_filepath and input_style:
-            output_image = color_palette_transfer.color_transfer_pipeline(image_filepath, input_style)
+        if output_image and color_palette_style:
+            output_image = color_palette_transfer.color_transfer_pipeline(output_image, color_palette_style)
         else:
+            # If either the input image or the style image is missing, return None
             return None
 
     else:
@@ -445,7 +445,8 @@ def apply_video_process(video_filepath, checkbox_values, slowmo_slider_input=Non
                         text_location_box=None, text_style_masking_box=None, text_masked_transfer_edge_smoothing=None,
                         text_emoji_blur_strength=None, text_emoji_step_size=None, text_masked_style_strength=None,
                         p_size_slider=0.4, p_checkbox=list, p_colour_dropbox=0,
-                        p_colour_interpolate=False, p_edge_slider=50, p_select_im=False, p_in=None, p_in_slid=10, style_image_weight=None, style_image1=None, style_image2=None):
+                        p_colour_interpolate=False, p_edge_slider=50, p_select_im=False, p_in=None, p_in_slid=10,
+                        style_image_weight=None, style_image1=None, style_image2=None, color_palette_style=None):
     """
     Apply the selected image processing effects on a video. Save the video in a temporary directory.
 
@@ -499,7 +500,8 @@ def apply_video_process(video_filepath, checkbox_values, slowmo_slider_input=Non
                                                   text_emoji_blur_strength, text_emoji_step_size,
                                                   text_masked_style_strength, p_size_slider, p_checkbox,
                                                   p_colour_dropbox,
-                                                  p_colour_interpolate, p_edge_slider, p_select_im, p_in, p_in_slid, style_image_weight, style_image1, style_image2)
+                                                  p_colour_interpolate, p_edge_slider, p_select_im, p_in, p_in_slid,
+                                                  style_image_weight, style_image1, style_image2, color_palette_style)
 
             # Convert PIL image to numpy array BGR format for video saving later
             if processed_frame.mode == 'RGB':
@@ -660,6 +662,9 @@ with gr.Blocks(css=css) as demo:
         channel_att = gr.Checkbox(label="Enhance Content", info="Applies channel attention to the content image for enhanced appearance",
                                   visible=False, value=False)
 
+    with gr.Row(visible=False) as COLOR_PALETTE_ROW:
+        color_palette_style = gr.Image(label="Input Color Palette", type="filepath", visible=False)
+
     # Start process row for images
     with gr.Row() as ADMIN_ROW:
         start_button = gr.Button("Start Processing Image")
@@ -675,26 +680,29 @@ with gr.Blocks(css=css) as demo:
         #TODO: Add new effect components here.
         """
         component_mapping = [
-            ([style, color_palette], gr.Image),
-            ([text], gr.CheckboxGroup),
-            ([text], gr.Row),
-            ([text], gr.Row),
-            ([pixel], gr.Row),
-            ([pixel], gr.Row),
-            ([pixel], gr.Row),
-            ([pixel], gr.Row),
-            ([pixel], gr.Slider),
-            ([pixel], gr.CheckboxGroup),
-            ([mixed_style], gr.Row),
-            ([mixed_style], gr.Number),
-            ([mixed_style], gr.Image),
-            ([mixed_style], gr.Image),
-            ([mixed_style], gr.Row),
-            ([mixed_style], gr.Checkbox)
+            (style, gr.Row),
+            (style, gr.Image),
+            (text, gr.CheckboxGroup),
+            (text, gr.Row),
+            (text, gr.Row),
+            (pixel, gr.Row),
+            (pixel, gr.Row),
+            (pixel, gr.Row),
+            (pixel, gr.Row),
+            (pixel, gr.Slider),
+            (pixel, gr.CheckboxGroup),
+            (mixed_style, gr.Row),
+            (mixed_style, gr.Number),
+            (mixed_style, gr.Image),
+            (mixed_style, gr.Image),
+            (mixed_style, gr.Row),
+            (mixed_style, gr.Checkbox),
+            (color_palette, gr.Row),
+            (color_palette, gr.Image),
         ]
 
         re_set = [
-            component_class(visible=(any(elem in checkbox_values for elem in condition_list)))
+            component_class(visible=(condition_list in checkbox_values))
             for condition_list, component_class in component_mapping
         ]
         return re_set
@@ -704,8 +712,8 @@ with gr.Blocks(css=css) as demo:
     checkbox_input.change(
         fn=update_style_visibility,
         inputs=checkbox_input,
-        outputs=[input_style, text_specific_style_checkbox, TEXT_ROW, TEXT_OPTIONS_ROW, PIXEL_ART, PIXEL_ART_OPTIONS, PIXEL_ART_COLOUR, PIXEL_ART_EDGE, p_size_slider,
-                 p_checkbox, STYLE_MIXING_ROW, style_image_weight, style_image1, style_image2, STYLE_MIXING_CHANNEL_ATT, channel_att]
+        outputs=[THIS_ROW, input_style, text_specific_style_checkbox, TEXT_ROW, TEXT_OPTIONS_ROW, PIXEL_ART, PIXEL_ART_OPTIONS, PIXEL_ART_COLOUR, PIXEL_ART_EDGE, p_size_slider,
+                 p_checkbox, STYLE_MIXING_ROW, style_image_weight, style_image1, style_image2, STYLE_MIXING_CHANNEL_ATT, channel_att, COLOR_PALETTE_ROW, color_palette_style]
     )
 
 
@@ -840,7 +848,8 @@ with gr.Blocks(css=css) as demo:
                 text_style_transfer_text_box, location_masking_text_box, style_masking_text_box,
                 text_masked_transfer_edge_smoothing, text_emoji_blur_strength, text_emoji_step_size,
                 text_masked_style_strength, p_size_slider, p_checkbox, p_colour_dropbox, p_colour_interpolate,
-                p_edge_slider, p_select_im, p_in, p_in_slid, style_image_weight, style_image1, style_image2],
+                p_edge_slider, p_select_im, p_in, p_in_slid, style_image_weight, style_image1, style_image2,
+                color_palette_style],
         outputs=output_image
     )
 
@@ -852,7 +861,8 @@ with gr.Blocks(css=css) as demo:
                 text_specific_style_checkbox, text_style_transfer_text_box, location_masking_text_box,
                 style_masking_text_box, text_masked_transfer_edge_smoothing, text_emoji_blur_strength,
                 text_emoji_step_size, text_masked_style_strength, p_size_slider, p_checkbox, p_colour_dropbox,
-                p_colour_interpolate, p_edge_slider, p_select_im, p_in, p_in_slid, style_image_weight, style_image1, style_image2],
+                p_colour_interpolate, p_edge_slider, p_select_im, p_in, p_in_slid, style_image_weight, style_image1,
+                style_image2, color_palette_style],
         outputs=output_video
     )
 
