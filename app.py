@@ -91,13 +91,16 @@ list_pixel_art_effects = ["Colour Palette", "Edges"]
 pixel_colour = list_pixel_art_effects[0]
 pixel_edge = list_pixel_art_effects[1]
 
+# Used to enable/disable channel attention for style mixing
+CHANNEL_ATT_ENABLED = False
 
 def apply_image_process(image_filepath, checkbox_values, input_style=None, text_checkbox_values=None,
                         text_box=None, text_location_box=None, text_style_masking_box=None,
                         text_masked_transfer_edge_smoothing=None, text_emoji_blur_strength=None,
                         text_emoji_step_size=None, text_masked_style_strength=None, p_size_slider=0.4, p_checkbox=list,
                         p_colour_dropbox=0,
-                        p_colour_interpolate=False, p_edge_slider=50, p_select_im=False, p_in=None, p_in_slid=10, style_img_weight=None, style_image1=None, style_image2=None):
+                        p_colour_interpolate=False, p_edge_slider=50, p_select_im=False, p_in=None, p_in_slid=10, style_img_weight=None, style_image1=None, style_image2=None,
+                        channel_att=None):
     """
     Apply the selected image processing effects.
 
@@ -349,7 +352,7 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
         output_image = input_style
 
     if list_of_effects[4] in checkbox_values:
-
+        # Implement style mixing
         # Define the channel-wise mean and standard deviation used for VGG training
         vgg_mean = torch.tensor([0.485, 0.456, 0.406]).to(device)
         vgg_std = torch.tensor([0.229, 0.224, 0.225]).to(device)
@@ -361,7 +364,7 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
         w_content = 1
         w_tv = 2e1
         w_edge = 2e1
-        channel_attention = True # whether to apply channel attention when computing the content loss
+        channel_attention = CHANNEL_ATT_ENABLED # whether to apply channel attention when computing the content loss
 
         if output_image and style_image1 and style_image2 and style_img_weight:
             # With 2 style images we can have multi-style transfer
@@ -369,18 +372,20 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
             style1 = Image.open(style_image1)
             style2 = Image.open(style_image2)
 
+            print(channel_attention)
+
             style_weight = style_img_weight
             output_image = run_multi_style_transfer(vgg_mean, vgg_std, output_image, style1, style2,
                                                     num_steps=num_steps, random_init=random_init, w_style=w_style,
                                                     w_content=w_content, w_tv=w_tv, w_edge=w_edge,
-                                                    channel_attention=False, style_img_weight=style_weight,
+                                                    channel_attention=channel_attention, style_img_weight=style_weight,
                                                     device=device)
         else:
             # For now return None
             return None
 
     if list_of_effects[5] in checkbox_values:
-
+        # Implement color palette transfer
         color_palette_transfer = ColorPaletteTransfer()
         if image_filepath and input_style:
             output_image = color_palette_transfer.color_transfer_pipeline(image_filepath, input_style)
@@ -617,6 +622,10 @@ with gr.Blocks(css=css) as demo:
         style_image2 = gr.Image(label=f"Style Image 2", type="filepath", visible=False)
         style_image_weight = gr.Slider(minimum=0, maximum=1, step=0.1, value=0.5, visible=False, label="Style Image Weight")
 
+    with gr.Row(visible=False) as STYLE_MIXING_CHANNEL_ATT:
+        channel_att = gr.Checkbox(label="Enhance Content", info="Applies channel attention to the content image for enhanced appearance",
+                                  visible=False, value=False)
+
     # Start process row for images
     with gr.Row() as ADMIN_ROW:
         start_button = gr.Button("Start Processing Image")
@@ -632,7 +641,7 @@ with gr.Blocks(css=css) as demo:
         #TODO: Add new effect components here.
         """
         component_mapping = [
-            ([style], gr.Image),
+            ([style, color_palette], gr.Image),
             ([text], gr.CheckboxGroup),
             ([text], gr.Row),
             ([text], gr.Row),
@@ -646,6 +655,8 @@ with gr.Blocks(css=css) as demo:
             ([mixed_style], gr.Number),
             ([mixed_style], gr.Image),
             ([mixed_style], gr.Image),
+            ([mixed_style], gr.Row),
+            ([mixed_style], gr.Checkbox)
         ]
 
         re_set = [
@@ -660,7 +671,7 @@ with gr.Blocks(css=css) as demo:
         fn=update_style_visibility,
         inputs=checkbox_input,
         outputs=[input_style, text_specific_style_checkbox, TEXT_ROW, TEXT_OPTIONS_ROW, PIXEL_ART, PIXEL_ART_OPTIONS, PIXEL_ART_COLOUR, PIXEL_ART_EDGE, p_size_slider,
-                 p_checkbox, STYLE_MIXING_ROW, style_image_weight, style_image1, style_image2]
+                 p_checkbox, STYLE_MIXING_ROW, style_image_weight, style_image1, style_image2, STYLE_MIXING_CHANNEL_ATT, channel_att]
     )
 
 
@@ -811,6 +822,16 @@ with gr.Blocks(css=css) as demo:
         outputs=output_video
     )
 
+    def update_channel_attention_flag(channel_att):
+        if channel_att:
+            CHANNEL_ATT_ENABLED = True
+        else:
+            CHANNEL_ATT_ENABLED = False
+
+    channel_att.change(
+        fn=update_channel_attention_flag,
+        inputs=[channel_att]
+    )
 
     # Switch between image and video input visibility
     def toggle_input_type(selected_type):

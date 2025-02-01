@@ -1,3 +1,5 @@
+import copy
+from multi_style_transfer.ChannelAttention import ChannelAttention
 from multi_style_transfer.style_transfer_losses import *
 
 def PIL_to_tensor(image):
@@ -8,13 +10,17 @@ def PIL_to_tensor(image):
     img = img.unsqueeze(0)
     return img
 
-def channel_att_per_chosen_layers(feats, layers):
+def channel_att_per_chosen_layers(feats, layers, device):
 
     result = copy.deepcopy(feats)
 
     for layer in layers:
         ca = ChannelAttention(feats[layer].shape[1])
-        result[layer] = ca(feats[layer])
+
+        # Cast al layers' features to the same device
+        feature = feats[layer]
+        feature.to(device)
+        result[layer] = ca(feature)
 
     return result
 
@@ -77,7 +83,7 @@ def run_multi_style_transfer(vgg_mean, vgg_std, content_img, style_img1, style_i
     optimizer = optim.LBFGS([optim_img])
 
     if channel_attention:
-        content = channel_att_per_chosen_layers(content_features, content_layers)
+        content = channel_att_per_chosen_layers(content_features, content_layers, device=device)
     else: content = content_features
 
     # Training Loop
