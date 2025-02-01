@@ -1,18 +1,9 @@
 import numpy as np
-from PIL import Image
-import torchvision.transforms as transforms
-import os
-from PIL import Image
-import matplotlib.pyplot as plt
-import numpy as np
-import random
-
 import torch
 import torch.nn as nn
-import torch.optim as optim
 import torchvision.models as models
 import torchvision.transforms as transforms
-
+from PIL import Image
 
 
 def mask_image_depth(image1, depth, thresholds):
@@ -20,7 +11,6 @@ def mask_image_depth(image1, depth, thresholds):
 
     if len(depth.shape) > 2:
         raise ValueError("The depth map (image2) must be a single-channel image.")
-
 
     depth = (depth - np.min(depth)) / (np.max(depth) - np.min(depth))
 
@@ -74,17 +64,13 @@ def reconstruct_mip_image(stylized_images, depth, n):
     return Image.fromarray(mip)
 
 
-#after here it a copy for the code from assignment3/Part1/helper_functions.py
-
-def seed_everything(seed):
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    random.seed(seed)
+# after here it a copy for the code from assignment3/Part1/helper_functions.py
 
 def image_loader(img, device='cpu'):
     img = transforms.ToTensor()(img)
     img = img.unsqueeze(0)
     return img.to(device, torch.float)
+
 
 def save_image(tensor):
     img = tensor.cpu().clone()
@@ -152,6 +138,7 @@ class Vgg19(torch.nn.Module):
         out = dict(zip(self.layer_names, outs))
         return out
 
+
 def to_grayscale(img):
     """ Simplified way of obtaining a grayscale image.
 
@@ -210,6 +197,7 @@ def content_loss(input_features, content_features, content_layers):
 
     return content_loss_internal
 
+
 def gram_matrix(x):
     """ Calculates the gram matrix for a given feature matrix.
 
@@ -226,6 +214,7 @@ def gram_matrix(x):
     gram_matrix = gram_matrix / (c * h * w)
 
     return gram_matrix
+
 
 def style_loss(input_features, style_features, style_layers):
     """ Calculates the style loss as in Gatys et al. 2016.
@@ -323,6 +312,7 @@ def edge_loss(img1, img2):
     """
     mse_loss = torch.nn.functional.mse_loss(img1, img2)
     return mse_loss
+
 
 def depth_loss(depth_img, depth_target):
     """ Calculates the depth loss based on the mean squared error between the two images.

@@ -60,7 +60,7 @@ class DepthStyle:
         """
         return [self.style_transfer(img, style) for img in masked_images]
 
-    def style_MIP(self, image, style, n):
+    def style_MIP(self, image, style, n=2):
         """
         Performs depth-guided style transfer using multiple depth layers.
 
@@ -76,7 +76,7 @@ class DepthStyle:
         masked_images = generate_mip_layers(image, depth, n)
         stylized_images = self.process_mip_layers(masked_images, style)
         final_image = reconstruct_mip_image(stylized_images, depth, n)
-        return final_image, stylized_images, masked_images
+        return final_image, stylized_images
 
     def style_Dept(self, image, style):
         """
