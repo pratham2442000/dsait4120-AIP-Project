@@ -1,12 +1,7 @@
-import copy
-
-import torch
-import torch.optim as optim
 from typing import List
 from torch import Tensor
 from multi_style_transfer.helper_functions import *
-from multi_style_transfer.ChannelAttention import ChannelAttention
-from multi_style_transfer.StyleMixer import StyleMixer, channel_norm
+from multi_style_transfer.StyleMixer import StyleMixer
 
 
 # WARNING: Do not import any other libraries or files

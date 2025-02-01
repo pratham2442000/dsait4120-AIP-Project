@@ -3,7 +3,9 @@ from torch import nn
 class ChannelAttention(nn.Module):
 
     """"
-    Applies channel-wise attention to a
+    Applies channel-wise attention to a feature set
+    @:param in_channels: number of channels of the input image (of shape [B, C, H, W])
+    @:param reduction_ratio: used in the linear layers to squeeze/unsqueeze the features
     """
 
     def __init__(self, in_channels, reduction_ratio=2):
@@ -12,7 +14,11 @@ class ChannelAttention(nn.Module):
         self.reduction_ratio = reduction_ratio
 
     def forward(self, x):
-        # input shape: [B, C, H, W]
+        """"
+        Applied channel attention to the specified input features.
+        @:param x: input tensor of shape [B, C, H, W]
+        @:return a tensor of shape [B, C, H, W] representing features to which channel attention was applied
+        """
         pooled = nn.AdaptiveAvgPool2d(1)(x)
         pooled = pooled.view(pooled.size(0), pooled.size(1))
 
