@@ -24,8 +24,8 @@ def channel_att_per_chosen_layers(feats, layers, device):
 
     return result
 
-def run_multi_style_transfer(vgg_mean, vgg_std, content_img, style_img1, style_img2, num_steps, random_init, w_style, w_content, w_tv,
-                       w_edge, style_img_weight, print_iter=50, channel_attention=False, device="cpu"):
+def run_multi_style_transfer(vgg_mean, vgg_std, content_img, num_steps, random_init, w_style, w_content, w_tv,
+                       w_edge, style_img1, style_img2=None, style_img_weight=0.5, print_iter=50, channel_attention=False, device="cpu"):
     """ Neural Style Transfer optmization procedure for a single style image.
 
     # Parameters:
@@ -54,13 +54,16 @@ def run_multi_style_transfer(vgg_mean, vgg_std, content_img, style_img1, style_i
 
     content_img = PIL_to_tensor(content_img).to(device)
     style_img1 = PIL_to_tensor(style_img1).to(device)
-    style_img2 = PIL_to_tensor(style_img2).to(device)
+    if style_img2:
+        style_img2 = PIL_to_tensor(style_img2).to(device)
+        normed_style_imgs = [normalize(style_img1, vgg_mean, vgg_std), normalize(style_img2, vgg_mean, vgg_std)]
+    else:
+        normed_style_imgs = [normalize(style_img1, vgg_mean, vgg_std)]
 
     # Initialize Model
     model = Vgg19(content_layers, style_layers, device)
 
     # TODO: 1. Normalize Input images
-    normed_style_imgs = [normalize(style_img1, vgg_mean, vgg_std), normalize(style_img2, vgg_mean, vgg_std)]
     normed_content_img = normalize(content_img, vgg_mean, vgg_std)
 
     if w_edge > 0:
@@ -81,6 +84,8 @@ def run_multi_style_transfer(vgg_mean, vgg_std, content_img, style_img1, style_i
 
     # Initialize optimizer and set image as parameter to be optimized
     optimizer = optim.LBFGS([optim_img])
+
+    print("Channel attention enabled: " + str(channel_attention))
 
     if channel_attention:
         content = channel_att_per_chosen_layers(content_features, content_layers, device=device)
@@ -134,7 +139,7 @@ def run_multi_style_transfer(vgg_mean, vgg_std, content_img, style_img1, style_i
             iter[0] += 1
             if iter[0] % print_iter == 0:
                 print(
-                    f'iter {iter[0]}: Content Loss: {c_loss.item():4f} | Style Loss: {s_loss.item():4f} | TV Loss: {tv_loss.item():4f} | Edge Loss: {e_loss.item():4f}')
+                    f'Reached iteration {iter[0]}/{num_steps}')
 
             return loss
 

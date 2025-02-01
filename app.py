@@ -348,8 +348,30 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
 
     # Apply style image effect
     if list_of_effects[3] in checkbox_values and input_style:
-        #TODO: traditional style transfer
-        output_image = input_style
+        # Implement style mixing
+        # Define the channel-wise mean and standard deviation used for VGG training
+        vgg_mean = torch.tensor([0.485, 0.456, 0.406]).to(device)
+        vgg_std = torch.tensor([0.229, 0.224, 0.225]).to(device)
+
+        # Define hyperparameters with which to run the (multi-)style transfer
+        num_steps = 400
+        random_init = False
+        w_style = 5e5
+        w_content = 1
+        w_tv = 2e1
+        w_edge = 2e1
+        channel_attention = False  # whether to apply channel attention when computing the content loss
+
+        if output_image and input_style:
+            style = Image.open(input_style)
+            output_image = run_multi_style_transfer(vgg_mean, vgg_std, output_image,
+                                                    num_steps=num_steps, random_init=random_init, w_style=w_style,
+                                                    w_content=w_content, w_tv=w_tv, w_edge=w_edge,
+                                                    channel_attention=channel_attention, style_img1=style, device=device)
+        else:
+            # If either the content or the style image is missing, do not apply style transfer
+            return None
+
 
     if list_of_effects[4] in checkbox_values:
         # Implement style mixing
@@ -372,17 +394,29 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
             style1 = Image.open(style_image1)
             style2 = Image.open(style_image2)
 
-            print(channel_attention)
-
             style_weight = style_img_weight
-            output_image = run_multi_style_transfer(vgg_mean, vgg_std, output_image, style1, style2,
+            output_image = run_multi_style_transfer(vgg_mean, vgg_std, output_image,
                                                     num_steps=num_steps, random_init=random_init, w_style=w_style,
                                                     w_content=w_content, w_tv=w_tv, w_edge=w_edge,
-                                                    channel_attention=channel_attention, style_img_weight=style_weight,
-                                                    device=device)
+                                                    channel_attention=channel_attention, style_img1=style1, style_img2=style2,
+                                                    style_img_weight=style_weight, device=device)
         else:
-            # For now return None
-            return None
+            # Default to single-style transfer with the one input style
+            if style_image1 and style_img_weight:
+                style = Image.open(style_image1)
+                style_weight = style_img_weight
+            elif style_image2 and style_img_weight:
+                style = Image.open(style_image2)
+                style_weight = style_img_weight
+            else:
+                # If no style image is chosen, or if the weight is missing, return None
+                return None
+
+            output_image = run_multi_style_transfer(vgg_mean, vgg_std, output_image,
+                                                    num_steps=num_steps, random_init=random_init, w_style=w_style,
+                                                    w_content=w_content, w_tv=w_tv, w_edge=w_edge,
+                                                    channel_attention=channel_attention, style_img1=style,
+                                                    style_img_weight=style_weight, device=device)
 
     if list_of_effects[5] in checkbox_values:
         # Implement color palette transfer
@@ -823,6 +857,7 @@ with gr.Blocks(css=css) as demo:
     )
 
     def update_channel_attention_flag(channel_att):
+        global CHANNEL_ATT_ENABLED
         if channel_att:
             CHANNEL_ATT_ENABLED = True
         else:
