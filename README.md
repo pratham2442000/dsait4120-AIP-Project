@@ -69,3 +69,15 @@ Any pre-trained models used during text style transfer can be found in the `text
 
 In `app.py`, video style transfer is implemented in the apply_video_process() method.
 
+### Color Palette Transfer
+
+Color Palette Transfer is integrated in the UI in lines 385-391 of `app.py`.
+The underlying functionality of this component is included in `color_palette/ColorPaletteTransfer.py`
+
+### Style Mixing
+
+Style Mixing is integrated in the UI in lines 354-383 of `app.py`.
+The underlying functionality of this component is included in `multi_style_transfer`:
+- channel attention is implemented in `multi_style_transfer/ChannelAttention.py`
+- the style mixing is implemented in `multi_style_transfer/StyleMixer.py`
+- the rest of the files implement style transfer as in Assignment 3
