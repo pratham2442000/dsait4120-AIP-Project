@@ -266,8 +266,7 @@ def total_variation_loss(x):
 
     tv_h = torch.abs(x[:, :, 1:, :] - x[:, :, :-1, :])
     tv_w = torch.abs(x[:, :, :, 1:] - x[:, :, :, :-1])
-    total_variation = torch.sum(tv_h) + torch.sum(tv_w)
-
+    total_variation = torch.sum(torch.abs(tv_h)) + torch.sum(torch.abs(tv_w))
     normalization_factor = x.size(1) * x.size(2) * x.size(3)
     total_variation_loss = total_variation / normalization_factor
 

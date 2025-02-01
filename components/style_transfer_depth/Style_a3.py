@@ -4,7 +4,7 @@ from components.style_transfer_depth.util import *
 from transformers import pipeline
 
 class StyleA3:
-    def __init__(self, device, print_iter=50, num_steps=500, w_style=5e5, w_content=1, w_tv=2e1, w_edge=2e1, w_depth=1,random_init=True):
+    def __init__(self, device, print_iter=50, num_steps=500, w_style=5e5, w_content=1, w_tv=2e1, w_edge=2e1, w_depth=0,random_init=True):
         """
 
         :param device:
@@ -44,17 +44,18 @@ class StyleA3:
 
         style_img = image_loader(style, device=self.device)
         content_img = image_loader(content, device=self.device)
-        depth_img = image_loader(self._get_depth_map(content), device=self.device)
+
         # Initialize Model
         model = Vgg19(self.content_layers, self.style_layers, self.device)
 
 
         normed_style_img = normalize(style_img, self.vgg_mean, self.vgg_std)
         normed_content_img = normalize(content_img, self.vgg_mean, self.vgg_std)
-        normed_depth_img = (depth_img - depth_img.min()) / (depth_img.max() - depth_img.min())
 
         if self.w_depth > 0:
-            target_depth_img = normed_depth_img.detach()
+            depth_img = image_loader(self._get_depth_map(content), device=self.device)
+            normed_depth_img = (depth_img - depth_img.min()) / (depth_img.max() - depth_img.min())
+            target_depth_img = depth_img.detach()
 
         if self.w_edge > 0:
             target_gradient_img = get_gradient_imgs(to_grayscale(normed_content_img)).detach()
@@ -137,12 +138,16 @@ class StyleA3:
 
         return optim_img, target_gradient_img
 
-    def style_transfer(self, style, content):
+    def style_transfer(self, style, content, depth=False):
         """
         :param style: PIL.Image
         :param content: PIL.Image
         :return: PIL.Image
         """
+        if depth:
+            self.w_depth = 5e2
+        else:
+            self.w_depth = 0
         optim_img, _ = self._run_style_transfer(style, content)
         return save_image(optim_img)
 

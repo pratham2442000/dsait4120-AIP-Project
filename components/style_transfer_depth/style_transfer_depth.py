@@ -89,9 +89,6 @@ class DepthStyle:
         Returns:
             tuple: (final stylized image, masked depth image)
         """
-        depth = self.get_depth_map(image)
-        try:
-            stylized_image = self.style_pipeline(image, depth, style)
-        except:
-            print("Style transfer model doesnt accept depth input, please change your model. Please try again.")
+
+        stylized_image = self.style_pipeline(image, style, depth=True)
         return stylized_image
