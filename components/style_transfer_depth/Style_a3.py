@@ -15,7 +15,7 @@ class StyleA3:
         style_layers (list): VGG layers for style representation
         depth_pipeline: Depth estimation model pipeline
     """
-    def __init__(self, device, print_iter=50, num_steps=400, w_style=5e5, w_content=1, w_tv=2e1, w_edge=2e1, w_depth=0, random_init=True):
+    def __init__(self, device, print_iter=50, num_steps=400, w_style=5e5, w_content=1, w_tv=2e1, w_edge=2e1, w_depth=0, random_init=False):
         """
         Initialize style transfer parameters and models.
 
