@@ -236,7 +236,7 @@ def gram_matrix(x):
     b, c, h, w = x.size()
     features = x.view(b, c, h * w)
     gram_matrix = torch.bmm(features, features.transpose(1, 2))
-    gram_matrix = gram_matrix / (c * h * w)
+    gram_matrix = gram_matrix / (b* c * h * w)
 
     return gram_matrix
 
@@ -307,24 +307,12 @@ def get_gradient_imgs(img):
       Size (1,2,H-2,W-2)
     """
 
-    sobel_x = torch.tensor([[-1, 0, 1],
-                            [-2, 0, 2],
-                            [-1, 0, 1]], dtype=torch.float32).view(1, 1, 3, 3)
+    # df / dx  =  f(x+1,y) - f(x-1,y)
+    dx = img[:, :, 1:img.shape[2] - 1, 2:] - img[:, :, 1:img.shape[2] - 1, :img.shape[3] - 2]
+    # df / dy  =  f(x,y+1) - f(x,y-1)
+    dy = img[:, :, 2:, 1:img.shape[3] - 1] - img[:, :, :img.shape[2] - 2, 1:img.shape[3] - 1]
 
-    sobel_y = torch.tensor([[-1, -2, -1],
-                            [0, 0, 0],
-                            [1, 2, 1]], dtype=torch.float32).view(1, 1, 3, 3)
-
-    sobel_x = sobel_x.to(img.device)
-    sobel_y = sobel_y.to(img.device)
-
-    grad_x = torch.nn.functional.conv2d(img, sobel_x, stride=1, padding=0)
-    grad_y = torch.nn.functional.conv2d(img, sobel_y, stride=1, padding=0)
-
-    gradients = torch.cat((grad_x, grad_y), dim=1)
-
-    return gradients
-
+    return torch.cat((dx, dy), dim=1)
 
 def edge_loss(img1, img2):
     """ Calculates the edge loss based on the mean squared error between the two images.
@@ -335,8 +323,13 @@ def edge_loss(img1, img2):
 
     # Returns the edge loss, a torch.tensor of size (1)
     """
-    mse_loss = torch.nn.functional.mse_loss(img1, img2)
-    return mse_loss
+    mse_loss = torch.nn.MSELoss(reduction='mean')
+
+    # Compute edge loss on both x and y-axes
+    edge_loss_dx = mse_loss(img1[:, 0, :, :], img2[:, 0, :, :])
+    edge_loss_dy = mse_loss(img1[:, 1, :, :], img2[:, 1, :, :])
+
+    return (edge_loss_dx + edge_loss_dy) / 2
 
 
 def depth_loss(depth_img, depth_target):
