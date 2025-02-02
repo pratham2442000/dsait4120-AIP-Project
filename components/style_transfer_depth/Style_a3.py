@@ -6,13 +6,31 @@ from components.style_transfer_depth.util import *
 
 
 class StyleA3:
+    """
+    Neural Style Transfer implementation with depth and edge-aware enhancements.
+
+    Attributes:
+        device (str): Computation device ('cuda'/'cpu')
+        content_layers (list): VGG layers for content representation
+        style_layers (list): VGG layers for style representation
+        depth_pipeline: Depth estimation model pipeline
+    """
     def __init__(self, device, print_iter=50, num_steps=500, w_style=5e5, w_content=1, w_tv=2e1, w_edge=2e1, w_depth=0,random_init=True):
         """
+        Initialize style transfer parameters and models.
 
-        :param device:
-        :param print_iter:
-        :param num_steps:
+        Args:
+            device (str): Computation device ('cuda' or 'cpu')
+            print_iter (int): Loss printing interval
+            num_steps (int): Optimization iterations
+            w_style (float): Style loss weight
+            w_content (float): Content loss weight
+            w_tv (float): Total variation loss weight
+            w_edge (float): Edge preservation loss weight
+            w_depth (float): Depth consistency loss weight
+            random_init (bool): Initialize from random noise if True
         """
+
         self.device = device  # 'cuda' or 'cpu'
         self.print_iter = print_iter
         self.num_steps = num_steps
@@ -30,18 +48,26 @@ class StyleA3:
 
 
     def _get_depth_map(self, image):
+        """
+        Generate depth map using Depth-Anything model.
 
+        Args:
+            image (PIL.Image): Input image
+        Returns:
+            PIL.Image: Depth map visualization
+        """
         depth = self.depth_pipeline(image)["depth"]
         return Image.fromarray(np.asarray(depth))
 
     def _run_style_transfer(self, style, content):
-        """ Neural Style Transfer optmization procedure for a single style image.
+        """
+        Core style transfer optimization process.
 
-        # Parameters:
-            style (PIL.Image): Style image
-            content (PIL.Image): Content image
-
-        # Returns the style-transferred image
+        Args:
+            style (PIL.Image): Style reference image
+            content (PIL.Image): Content source image
+        Returns:
+            tuple: (optimized image tensor, edge gradient tensor)
         """
 
         style_img = image_loader(style, device=self.device)
@@ -141,9 +167,15 @@ class StyleA3:
 
     def style_transfer(self, style, content, depth=False, strength=1):
         """
-        :param style: PIL.Image
-        :param content: PIL.Image
-        :return: PIL.Image
+        Public interface for style transfer execution.
+
+        Args:
+            style (PIL.Image): Style reference image
+            content (PIL.Image): Content source image
+            depth (bool): Enable depth-aware loss
+            strength (float): Style influence multiplier
+        Returns:
+            PIL.Image: Stylized output image
         """
         if depth:
             self.w_depth = 5e4

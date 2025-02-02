@@ -1,3 +1,22 @@
+"""
+Interactive Media Processing Application
+----------------------------------------
+A Gradio-based UI for applying advanced image/video processing effects including:
+- Neural Style Transfer
+- Pixel Art Conversion
+- Depth-aware Stylization
+- Text-guided Effects
+- Color Palette Transfer
+- Video Processing with Interpolation
+
+Key Components:
+1. Model Initialization - Loads all AI models upfront
+2. Processing Functions - Core image/video transformation logic
+3. UI Components - Interactive Gradio interface
+4. Visibility Handlers - Dynamic UI element management
+5. Utility Functions - Supporting operations and helpers
+"""
+
 import math
 import os
 import tempfile
@@ -23,6 +42,11 @@ from text.emoji_segmentation_style_transfer import _merge_content_style_segmenta
     emoji_segmentation_style_transfer
 from text.segmentation_style_transfer import segmentation_style_transfer
 
+
+# ======================
+# 1. MODEL INITIALIZATION
+# ======================
+# Load all AI models and processing pipelines during startup
 now = time.time()
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
@@ -53,28 +77,10 @@ print("Depth models loaded successfully!")
 
 print(f"Time taken to load all models: {time.time() - now:.2f} seconds")
 
-"""
-This script demonstrates an interactive image processing application using Gradio.
 
-### How to Add New Effects:
-1. **List the Effect**: Add the name of your new effect to the `list_of_effects`.
-2. **Create UI Components**:
-    - Define the Gradio component(s) required for your effect (e.g., slider, text box, etc.) AND SET VISIBILITY TO FALSE.
-    - Add these components to `THIS_ROW`.
-3. **Update Visibility Logic**:
-    - Include the new component(s) in the `update_style_visibility` function.
-4. **Integrate Effect Logic**:
-    - Modify the `apply_image_process` function to implement the new effect logic using the provided inputs. INCLUDING THE FUNCTION DEFINITION.
-5. **Update Inputs**:
-    - Add your new components to the `inputs` argument of the `output_image` Gradio component. 
-
-### Example:
-This script includes examples of:
-- Grayscale conversion
-- Text-based effect application
-- Slider-based effect adjustment
-- Style image application
-"""
+# ======================
+# 2. CORE PROCESSING
+# ======================
 
 # List of available MAIN effects
 list_of_effects = ["Convert Output to Grayscale", "Text-Based Effects", "Pixel Art", "Style Transfer", "Style Mixing", "Color Palette Transfer", "Depth Based Style Transfer"]
@@ -580,6 +586,11 @@ def apply_video_process(video_filepath, checkbox_values, slowmo_slider_input=Non
         return None
 
 
+
+# ======================
+# 3. UI CONFIGURATION
+# ======================
+
 css = """
 #img-display-container {
     max-height: 100vh;
@@ -690,6 +701,10 @@ with gr.Blocks(css=css) as demo:
     with gr.Row(visible=False) as VIDEO_ADMIN_ROW:
         video_start_button = gr.Button("Start Processing Video")
 
+
+# ======================
+# 4. VISIBILITY HANDLERS
+# ======================
 
     def update_style_visibility(checkbox_values):
         """

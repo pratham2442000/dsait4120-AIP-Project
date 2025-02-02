@@ -7,12 +7,21 @@ from components.style_transfer_depth.Style_a3 import StyleA3
 
 class DepthStyle:
     """
-    A class that performs depth-guided style transfer using a depth estimation model and a style transfer model.
+    Performs depth-guided style transfer using a depth estimation model and a style transfer model.
+    Supports multi-plan image depth-based stylization.
+
+    Attributes:
+        depth_pipeline: Depth estimation model pipeline.
+        style_model: Style transfer model (StyleA3).
+        style_pipeline: Style transfer function from the model.
     """
 
     def __init__(self, device="cpu"):
         """
-        Initializes the DepthStyle class by loading the necessary models.
+        Initializes the DepthStyle class by loading depth estimation and style transfer models.
+
+        Args:
+            device (str): Computation device ('cpu' or 'cuda'). Defaults to 'cpu'.
         """
         print("Loading Depth models...")
         self.depth_pipeline = pipeline(task="depth-estimation", model="depth-anything/Depth-Anything-V2-Small-hf")
@@ -26,7 +35,7 @@ class DepthStyle:
         Computes the depth map for a given image.
 
         Args:
-            image (PIL.Image or np.array): The input image.
+            image (PIL.Image or np.array): Input image.
 
         Returns:
             np.array: Depth map of the input image.
@@ -36,25 +45,26 @@ class DepthStyle:
 
     def style_transfer(self, image, style, strength=1):
         """
-        Applies style transfer to an image.
+        Applies style transfer to an image with adjustable style strength.
 
         Args:
-            image (PIL.Image or np.array): The input image.
-            style (str): The style name.
+            image (PIL.Image or np.array): Input image.
+            style (PIL.Image): Style image.
+            strength (float): Style influence strength (0-1). Defaults to 1.
 
         Returns:
-            PIL.Image: The stylized image.
+            PIL.Image: Stylized image.
         """
         stylized_image = self.style_pipeline(style, image, strength=strength)
         return stylized_image
 
     def process_mip_layers(self, masked_images, style):
         """
-        Applies style transfer to each masked image.
+        Applies style transfer to each depth-masked image with decreasing strength.
 
         Args:
             masked_images (list): List of depth-masked images.
-            style (str): The style to apply.
+            style (PIL.Image): Style reference image.
 
         Returns:
             list: List of stylized images.
@@ -63,15 +73,15 @@ class DepthStyle:
 
     def style_MIP(self, image, style, n=2):
         """
-        Performs depth-guided style transfer using multiple depth layers.
+        Performs multi-plane image depth style transfer.
 
         Args:
-            image (PIL.Image or np.array): The input image.
-            style (str): The style name.
-            n (int): The number of depth layers.
+            image (PIL.Image or np.array): Input image.
+            style (PIL.Image): Style image.
+            n (int): Number of depth layers. Defaults to 2.
 
         Returns:
-            tuple: (final stylized image, list of stylized depth-layered images, list of masked depth images)
+            tuple: (final stylized image, list of stylized depth-layered images) (list of stylized images for debugging)
         """
         depth = self.get_depth_map(image)
         masked_images = generate_mip_layers(image, depth, n)
@@ -81,14 +91,14 @@ class DepthStyle:
 
     def style_Dept(self, image, style):
         """
-        Performs depth-guided style transfer using a single depth layer.
+        Performs depth-aware style transfer.
 
         Args:
-            image (PIL.Image or np.array): The input image.
-            style (str): The style name.
+            image (PIL.Image or np.array): Input image.
+            style (PIL.Image): Style image.
 
         Returns:
-            PIL.Image: final stylized image
+            PIL.Image: Final stylized image.
         """
 
         stylized_image = self.style_pipeline(style, image, depth=True)
@@ -96,13 +106,14 @@ class DepthStyle:
 
     def depth_split(self, image, n=2):
         """
-        Processes the depth map of an image.
+        Splits an image into depth layers.
 
         Args:
-            image (PIL.Image or np.array): The input image.
+            image (PIL.Image or np.array): Input image.
+            n (int): Number of depth layers. Defaults to 2.
 
         Returns:
-            np.array: The spit depth map.
+            list: List of depth-masked images.
         """
         depth = self.get_depth_map(image)
         return generate_mip_layers(image, np.asarray(depth),  n)

@@ -7,6 +7,19 @@ from PIL import Image
 
 
 def mask_image_depth(image1, depth, thresholds):
+    """
+    Masks input image based on normalized depth map thresholds (Original implementation).
+
+    Args:
+        image1: Input image (PIL.Image or np.array)
+        depth: Depth map (single-channel np.array)
+        thresholds: Tuple of (min, max) depth values [0-1 range]
+
+    Returns:
+        PIL.Image: Masked image where depth outside thresholds is zeroed
+    Raises:
+        ValueError: If depth map is multi-channel
+    """
     image1 = np.asarray(image1)
 
     if len(depth.shape) > 2:
@@ -23,6 +36,15 @@ def mask_image_depth(image1, depth, thresholds):
 
 
 def create_bins(n):
+    """
+    Creates equal-width depth bins for MIP processing (Original implementation).
+
+    Args:
+        n: Number of depth bins
+
+    Returns:
+        list: List of [min, max] tuples defining bin boundaries
+    """
     bin_edges = np.linspace(0, 1, n + 1)
     bins = [[bin_edges[i], bin_edges[i + 1]] for i in range(n)]
     return bins
@@ -80,6 +102,9 @@ def save_image(tensor):
 
 
 class Vgg19(torch.nn.Module):
+    """
+    VGG19 feature extractor for style transfer (From Assignment 3).
+    """
     def __init__(self, content_layers, style_layers, device):
         super().__init__()
         vgg = models.vgg19(weights=models.VGG19_Weights.IMAGENET1K_V1).features.to(device).eval()
@@ -315,13 +340,16 @@ def edge_loss(img1, img2):
 
 
 def depth_loss(depth_img, depth_target):
-    """ Calculates the depth loss based on the mean squared error between the two images.
+    """
+    Custom depth preservation loss (Original implementation).
+    Maintains depth consistency between original and stylized images.
 
-    # Parameters:
-        @depth_img (1,1,H,W)
-        @depth_target (1,1,H,W)
+    Args:
+        depth_img: Generated depth map (1,1,H,W tensor)
+        depth_target: Original depth map (1,1,H,W tensor)
 
-    # Returns the depth loss, a torch.tensor of size (1)
+    Returns:
+        torch.Tensor: MSE loss between depth maps
     """
     mse_loss = torch.nn.functional.mse_loss(depth_img, depth_target)
     return mse_loss
