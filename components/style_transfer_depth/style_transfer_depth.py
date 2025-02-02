@@ -59,7 +59,7 @@ class DepthStyle:
         Returns:
             list: List of stylized images.
         """
-        return [self.style_transfer(img, style, (1-ind/(len(masked_images) - 1))) for ind, img in enumerate(masked_images)]
+        return [self.style_transfer(img, style, (1-ind/len(masked_images))) for ind, img in enumerate(masked_images)]
 
     def style_MIP(self, image, style, n=2):
         """

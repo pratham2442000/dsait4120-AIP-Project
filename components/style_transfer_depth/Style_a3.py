@@ -1,3 +1,4 @@
+import torch
 from transformers import pipeline
 import torch.optim as optim
 
@@ -95,24 +96,24 @@ class StyleA3:
                 input_features = model(normed_img)
 
                 loss = torch.tensor([0.], device=self.device)
-                c_loss = 0
+                c_loss = torch.tensor([0.], device=self.device)
                 if self.w_content > 0:
                     c_loss = self.w_content * content_loss(input_features, content_features, self.content_layers)
 
-                s_loss = 0
+                s_loss = torch.tensor([0.], device=self.device)
                 if self.w_style > 0:
                     s_loss = self.w_style * style_loss(input_features, style_features , self.style_layers)
 
-                tv_loss = 0
+                tv_loss = torch.tensor([0.], device=self.device)
                 if self.w_tv > 0:
                     tv_loss = self.w_tv * total_variation_loss(normed_img)
 
-                e_loss = 0
+                e_loss = torch.tensor([0.], device=self.device)
                 if self.w_edge > 0:
                     gradient_optim = get_gradient_imgs(to_grayscale(optim_img))
                     e_loss = self.w_edge * edge_loss(target_gradient_img, gradient_optim)
 
-                d_loss = 0
+                d_loss = torch.tensor([0.], device=self.device)
                 if self.w_depth > 0:
                     depth_optim = image_loader(self._get_depth_map(save_image(optim_img)), device=self.device)
                     depth_optim = (depth_optim - depth_optim.min()) / (depth_optim.max() - depth_optim.min())
@@ -126,8 +127,7 @@ class StyleA3:
                 iter[0] += 1
                 if iter[0] % self.print_iter == 0:
                     print(
-                        f'iter {iter[0]}: Content Loss: {c_loss.item():4f} | Style Loss: {s_loss.item():4f} | TV Loss: {tv_loss.item():4f} | Edge Loss: {e_loss.item():4f} | Depth Loss: {d_loss:4f} | Total Loss: {loss.item():4f} ')
-
+                        f'iter {iter[0]}: Content Loss: {c_loss.item():4f} | Style Loss: {s_loss.item():4f} | TV Loss: {tv_loss.item():4f} | Edge Loss: {e_loss.item():4f} | Depth Loss: {d_loss.item():4f} | Total Loss: {loss.item():4f} ')
                 return loss
 
             # Do an optimization step as defined in our closure() function
