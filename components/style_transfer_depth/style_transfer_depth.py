@@ -34,7 +34,7 @@ class DepthStyle:
         depth = self.depth_pipeline(image)["depth"]
         return np.asarray(depth)
 
-    def style_transfer(self, image, style):
+    def style_transfer(self, image, style, strength=1):
         """
         Applies style transfer to an image.
 
@@ -45,7 +45,7 @@ class DepthStyle:
         Returns:
             PIL.Image: The stylized image.
         """
-        stylized_image = self.style_pipeline(style, image)
+        stylized_image = self.style_pipeline(style, image, strength=strength)
         return stylized_image
 
     def process_mip_layers(self, masked_images, style):
@@ -59,7 +59,7 @@ class DepthStyle:
         Returns:
             list: List of stylized images.
         """
-        return [self.style_transfer(img, style) for img in masked_images]
+        return [self.style_transfer(img, style, (1-ind/(len(masked_images) - 1))) for ind, img in enumerate(masked_images)]
 
     def style_MIP(self, image, style, n=2):
         """

@@ -126,7 +126,7 @@ class StyleA3:
                 iter[0] += 1
                 if iter[0] % self.print_iter == 0:
                     print(
-                        f'iter {iter[0]}: Content Loss: {c_loss.item():4f} | Style Loss: {s_loss.item():4f} | TV Loss: {tv_loss.item():4f} | Edge Loss: {e_loss.item():4f} | Depth Loss: {d_loss:4f}')
+                        f'iter {iter[0]}: Content Loss: {c_loss.item():4f} | Style Loss: {s_loss.item():4f} | TV Loss: {tv_loss.item():4f} | Edge Loss: {e_loss.item():4f} | Depth Loss: {d_loss:4f} | Total Loss: {loss.item():4f} ')
 
                 return loss
 
@@ -139,16 +139,21 @@ class StyleA3:
 
         return optim_img, target_gradient_img
 
-    def style_transfer(self, style, content, depth=False):
+    def style_transfer(self, style, content, depth=False, strength=1):
         """
         :param style: PIL.Image
         :param content: PIL.Image
         :return: PIL.Image
         """
         if depth:
-            self.w_depth = 5e2
+            self.w_depth = 5e4
         else:
             self.w_depth = 0
+
+        self.w_style = 5e5 * strength
+        print(f"w_style: {self.w_style}")
+        print(f"Style Transfer with strength {strength}")
         optim_img, _ = self._run_style_transfer(style, content)
+
         return save_image(optim_img)
 
