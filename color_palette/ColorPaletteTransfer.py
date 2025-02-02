@@ -60,8 +60,8 @@ class ColorPaletteTransfer():
     def color_transfer(self, source_img, target_img):
         """"
         Transfers the color palette of the target image to the source image.
-        @param source_img the image whose color palette to transfer
-        @param target_img the image to which to transfer the color palette
+        @param source_img the image to which the color palette is applied
+        @param target_img the image with the color palette to be applied
         """
 
         # Convert to Ruderman color space
@@ -91,7 +91,7 @@ class ColorPaletteTransfer():
 
     def rgb_to_ruderman(self, img:torch.Tensor):
         """"
-        Convert an image from the RGB color space to the Ruderman color space.
+        Convert an image from the RGB color space to the Ruderman (L alpha beta) color space.
         @param img an RGB image tensor. The image is arranged as [R, G, B], where the red green and blue values are three
         vectors repr. a 1d view of the image
         @return an image in the Ruderman color space.
@@ -110,7 +110,7 @@ class ColorPaletteTransfer():
 
     def ruderman_to_rgb(self, img:torch.Tensor):
         """"
-        Convert an image from the Ruderman color space to the RGB color space.
+        Convert an image from the Ruderman (L alpha beta) color space to the RGB color space.
         @param img an image tensor in the Ruderman space
         @return an RGB image. The image will be arranged as [R, G, B], where the red green and blue values are three
         vectors repr. a 1d view of the image

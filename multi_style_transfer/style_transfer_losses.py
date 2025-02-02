@@ -107,6 +107,7 @@ def style_loss(input_features, style_features:List[Tensor], style_layers, style_
             volumes as values.
         @style_layers, a list containing which layers to consider for calculating
             the style loss.
+        @style_img_weight, the weight of the style feature on the right (for multi-style transfer)
 
     # Returns the style loss, a torch.tensor of size (1)
     """

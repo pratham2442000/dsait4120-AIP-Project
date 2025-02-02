@@ -2,14 +2,13 @@ from torch import nn
 
 class ChannelAttention(nn.Module):
 
-    """"
-    Applies channel-wise attention to a feature set
-    @:param in_channels: number of channels of the input image (of shape [B, C, H, W])
-    @:param reduction_ratio: used in the linear layers to squeeze/unsqueeze the features
-    """
-
     def __init__(self, in_channels, reduction_ratio=2):
-        super(ChannelAttention, self).__init__()
+        """
+        Applies channel-wise attention to a feature set
+        @:param in_channels: number of channels of the input image (of shape [B, C, H, W])
+        @:param reduction_ratio: used in the linear layers to squeeze/unsqueeze the features
+        """
+        super(ChannelAttention, self)._init_()
         self.channels = in_channels
         self.reduction_ratio = reduction_ratio
 
