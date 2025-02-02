@@ -15,7 +15,7 @@ def channel_att_per_chosen_layers(feats, layers, device):
     result = copy.deepcopy(feats)
 
     for layer in layers:
-        ca = ChannelAttention(feats[layer].shape[1])
+        ca = ChannelAttention(feats[layer].shape[1]).to(device)
 
         # Cast al layers' features to the same device
         feature = feats[layer]
