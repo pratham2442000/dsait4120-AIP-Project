@@ -348,7 +348,7 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
 
     # Apply style image effect
     if list_of_effects[3] in checkbox_values and input_style:
-        # Implement style mixing
+        # Implement style transfer
         # Define the channel-wise mean and standard deviation used for VGG training
         vgg_mean = torch.tensor([0.485, 0.456, 0.406]).to(device)
         vgg_std = torch.tensor([0.229, 0.224, 0.225]).to(device)
