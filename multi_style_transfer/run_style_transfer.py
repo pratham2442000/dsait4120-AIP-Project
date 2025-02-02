@@ -27,12 +27,14 @@ def channel_att_per_chosen_layers(feats, layers, device):
 def run_multi_style_transfer(vgg_mean, vgg_std, content_img, num_steps, random_init, w_style, w_content, w_tv,
                        w_edge, style_img1, style_img2=None, style_img_weight=0.5, print_iter=50, channel_attention=False, device="cpu"):
     """ Neural Style Transfer optmization procedure for a single style image.
-
+        NOTE: Implementation is taken from Assignment 3. Changes are made in style_transfer_losses.py (for content loss
+        and style loss)
     # Parameters:
         @vgg_mean, VGG channel-wise mean, torch.tensor of size (c)
         @vgg_std, VGG channel-wise standard deviation, detorch.tensor of size (c)
-        @content_img, torch.tensor of size (1, c, h, w)
-        @style_img, torch.tensor of size (1, c, h, w)
+        @content_img, content image as PIL image
+        @style_img1, style image 1 as PIL image
+        @style_img2, style image 2 as PIL image
         @num_steps, int, iteration steps
         @random_init, bool, whether to start optimizing with based on a random image. If false,
             the content image is as initialization.
@@ -41,6 +43,8 @@ def run_multi_style_transfer(vgg_mean, vgg_std, content_img, num_steps, random_i
         @w_tv, float, weight for total variation loss
         @w_edge, float, weight for edge loss
         @print_iter, int, iteration interval for printing the losses
+        @channel_attention, bool, whether to use channel-wise attention when computing content loss
+        @device, indicates whether to run on a CPU or GPU
 
     # Returns the style-transferred image
     """

@@ -23,7 +23,10 @@ class StyleMixer():
         self.style_feat_weights = [1 - style_feat_weight, style_feat_weight]
 
     def mix(self):
-        # Mix all given styles into a single feature matrix
+        """"
+        Takes two style images and their weights, and returns a tensor with the combined features of the two.
+        @return mixed style image features.
+        """
         # Result size: [1, C, H, W]
         midpoint_shape = tuple(int(x) for x in np.array(self.style_feat_list[0].shape[2:]) +
                                np.array(self.style_feat_list[1].shape[2:]) // 2)
