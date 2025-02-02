@@ -9,7 +9,7 @@ class ChannelAttention(nn.Module):
     """
 
     def __init__(self, in_channels, reduction_ratio=2):
-        super(ChannelAttention, self)._init_()
+        super(ChannelAttention, self).__init__()
         self.channels = in_channels
         self.reduction_ratio = reduction_ratio
 
