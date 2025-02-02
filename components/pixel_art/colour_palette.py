@@ -5,12 +5,21 @@ from components.pixel_art.util import hex_to_rgb, knn_smoothing
 
 
 class ColourPalette:
+    """
+    Manages color palettes for pixel art generation, supporting JSON-based palettes,
+    image-derived palettes, and interpolation for gradient effects.
+
+    Attributes:
+        palette_list: List of palettes loaded from a JSON file.
+        palette: Current active palette as a list of RGB tuples.
+    """
+
     def __init__(self, palette_file="components/pixel_art/100.json", palette_number=None):
         """
         Initializes the ColourPalette object.
 
         Args:
-            palette_file (str): Path to the JSON palette file.
+            palette_file (str): Path to the JSON palette file. Defaults to "100.json". Please Note the formate of the file. = [[#hex code, #hex code, #hex code...], [#hex code, #hex code, #hex code]...]
             palette_number (int, optional): Index of the palette to load. Defaults to None.
         Raises:
             FileNotFoundError: If the palette file is not found.
@@ -28,14 +37,27 @@ class ColourPalette:
             print(np.array(self.palette).shape)
 
     def set_palette(self, palette_number):
-        """Sets the current palette."""
+        """
+        Sets the current palette from the loaded palette list.
+
+        Args:
+            palette_number (int): Index of the palette to set.
+        Raises:
+            IndexError: If the palette number is invalid.
+        """
         try:
             self.palette = [hex_to_rgb(color) for color in self.palette_list[palette_number]]
         except IndexError:
             raise IndexError(f"Palette number {palette_number} is out of range.")
 
     def set_palette_from_image(self, image, num_colors=10):
-        """Sets the current palette from an image."""
+        """
+        Generates a palette from an image using KNN smoothing.
+
+        Args:
+            image: Input image (NumPy array or PIL Image).
+            num_colors (int): Number of colors to extract. Defaults to 10.
+        """
         if not isinstance(image, np.ndarray):
             image = np.asarray(image)
         arr = knn_smoothing(image, num_colors)
@@ -44,16 +66,15 @@ class ColourPalette:
 
     def _create_image(self, size, interpolate=False):
         """
-        Creates a color palette image.
+        Creates a visual representation of the current palette.
 
         Args:
-            size (tuple): (height, width) of the image.
-            interpolate (bool): Whether to interpolate colors.
-
+            size (tuple): (height, width) of the output image.
+            interpolate (bool): Whether to blend colors for gradients. Defaults to False.
         Returns:
-            PIL.Image.Image: The color palette image.
+            PIL.Image: Visualized palette.
         Raises:
-            ValueError: If the palette is not set.
+            ValueError: If no palette is set.
         """
         if self.palette is None:
             raise ValueError("Palette not set. Call set_palette() first.")
@@ -76,11 +97,27 @@ class ColourPalette:
         return Image.fromarray(color_image)
 
     def display_palette(self, size, interpolate=False):
-        """Displays the color palette as an image with or without interpolation."""
+        """
+        Displays the current palette as an image.
+
+        Args:
+            size (tuple): (height, width) of the output image.
+            interpolate (bool): Whether to interpolate colors. Defaults to False.
+        Returns:
+            PIL.Image: Palette visualization.
+        """
         return self._create_image(size, interpolate)
 
     def get_palette_list_display(self, size, interpolate=False):
-        """Returns the entire palette list in display format."""
+        """
+        Generates visualizations for all palettes in the loaded list.
+
+        Args:
+            size (tuple): (height, width) of each palette image.
+            interpolate (bool): Whether to interpolate colors. Defaults to False.
+        Returns:
+            list: List of PIL.Image objects representing all palettes.
+        """
         re_l = []
         current_palette = self.palette
         for i in range(len(self.palette_list)):

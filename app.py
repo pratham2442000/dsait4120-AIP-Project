@@ -1,25 +1,52 @@
+"""
+Interactive Media Processing Application
+----------------------------------------
+A Gradio-based UI for applying advanced image/video processing effects including:
+- Neural Style Transfer
+- Pixel Art Conversion
+- Depth-aware Stylization
+- Text-guided Effects
+- Color Palette Transfer
+- Video Processing with Interpolation
+
+Key Components:
+1. Model Initialization - Loads all AI models upfront
+2. Processing Functions - Core image/video transformation logic
+3. UI Components - Interactive Gradio interface
+4. Visibility Handlers - Dynamic UI element management
+5. Utility Functions - Supporting operations and helpers
+"""
+
 import math
 import os
 import tempfile
+import time
 
 import cv2
 import gradio as gr
 import numpy as np
 import torch
 from PIL import Image
-import time
+from transformers import pipeline
 
-from components.pixel_art.colour_pallet import ColourPalette
+from color_palette.ColorPaletteTransfer import ColorPaletteTransfer
+from components.pixel_art.colour_palette import ColourPalette
 from components.pixel_art.pixel_art import PixelArt
-from text.emoji_segmentation_style_transfer import _merge_content_style_segmentation_masks, emoji_segmentation_style_transfer
-from text.segmentation_style_transfer import segmentation_style_transfer
+from components.style_transfer_depth.style_transfer_depth import DepthStyle
+from multi_style_transfer.run_style_transfer import run_multi_style_transfer
 from text.EmojiMaskExtractor import EmojiMaskExtractor
 # Set up text related imports and models
 from text.FastTextTransfer import FastTextStyleTransfer
 from text.TextMaskExtractor import TextMaskExtractor
-from multi_style_transfer.run_style_transfer import run_multi_style_transfer
-from color_palette.ColorPaletteTransfer import ColorPaletteTransfer
+from text.emoji_segmentation_style_transfer import _merge_content_style_segmentation_masks, \
+    emoji_segmentation_style_transfer
+from text.segmentation_style_transfer import segmentation_style_transfer
 
+
+# ======================
+# 1. MODEL INITIALIZATION
+# ======================
+# Load all AI models and processing pipelines during startup
 now = time.time()
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
@@ -44,38 +71,25 @@ colour_palette_list = colour_palette.get_palette_list_display(size)
 colour_palette_list_interpolate = colour_palette.get_palette_list_display(size, interpolate=True)
 print("Pixel art loaded successfully!")
 
+depth_pipline = pipeline(task="depth-estimation", model="depth-anything/Depth-Anything-V2-Small-hf")
+depth_style = DepthStyle(device)
+print("Depth models loaded successfully!")
+
 print(f"Time taken to load all models: {time.time() - now:.2f} seconds")
 
-"""
-This script demonstrates an interactive image processing application using Gradio.
 
-### How to Add New Effects:
-1. **List the Effect**: Add the name of your new effect to the `list_of_effects`.
-2. **Create UI Components**:
-    - Define the Gradio component(s) required for your effect (e.g., slider, text box, etc.) AND SET VISIBILITY TO FALSE.
-    - Add these components to `THIS_ROW`.
-3. **Update Visibility Logic**:
-    - Include the new component(s) in the `update_style_visibility` function.
-4. **Integrate Effect Logic**:
-    - Modify the `apply_image_process` function to implement the new effect logic using the provided inputs. INCLUDING THE FUNCTION DEFINITION.
-5. **Update Inputs**:
-    - Add your new components to the `inputs` argument of the `output_image` Gradio component. 
-
-### Example:
-This script includes examples of:
-- Grayscale conversion
-- Text-based effect application
-- Slider-based effect adjustment
-- Style image application
-"""
+# ======================
+# 2. CORE PROCESSING
+# ======================
 
 # List of available MAIN effects
-list_of_effects = ["Convert Output to Grayscale", "Text-Based Effects", "Pixel Art", "Style Transfer", "Style Mixing", "Color Palette Transfer"]
+list_of_effects = ["Convert Output to Grayscale", "Text-Based Effects", "Pixel Art", "Style Transfer", "Style Mixing", "Color Palette Transfer", "Depth Based Style Transfer"]
 text = list_of_effects[1]
 pixel = list_of_effects[2]
-style = list_of_effects[3]
+style = [list_of_effects[3], list_of_effects[6]]
 mixed_style = list_of_effects[4]
 color_palette = list_of_effects[5]
+depth = list_of_effects[6]
 
 # List of available text effects (visible if text style is selected)
 list_of_text_effects = [
@@ -91,16 +105,21 @@ list_pixel_art_effects = ["Colour Palette", "Edges"]
 pixel_colour = list_pixel_art_effects[0]
 pixel_edge = list_pixel_art_effects[1]
 
+
+list_of_depth_effects = ["Modified loss Style Transfer", "Multi Plane Image Style Transfer"]
+depth_style_transfer = list_of_depth_effects[0]
+depth_multi_plane = list_of_depth_effects[1]
+
 # Used to enable/disable channel attention for style mixing
 CHANNEL_ATT_ENABLED = False
 
-def apply_image_process(image_filepath, checkbox_values, input_style=None, text_checkbox_values=None,
-                        text_box=None, text_location_box=None, text_style_masking_box=None,
-                        text_masked_transfer_edge_smoothing=None, text_emoji_blur_strength=None,
-                        text_emoji_step_size=None, text_masked_style_strength=None, p_size_slider=0.4, p_checkbox=list,
-                        p_colour_dropbox=0,
-                        p_colour_interpolate=False, p_edge_slider=50, p_select_im=False, p_in=None, p_in_slid=10,
-                        style_img_weight=None, style_image1=None, style_image2=None, color_palette_style=None):
+def apply_image_process(image_filepath, checkbox_values, input_style=None,
+                        text_checkbox_values=None, text_box=None, text_location_box=None, text_style_masking_box=None, text_masked_transfer_edge_smoothing=None, text_emoji_blur_strength=None, text_emoji_step_size=None, text_masked_style_strength=None,
+                        p_size_slider=0.4, p_checkbox=list,p_colour_dropbox=0, p_colour_interpolate=False, p_edge_slider=50, p_select_im=False, p_in=None, p_in_slid=10,
+                        style_img_weight=None, style_image1=None, style_image2=None, color_palette_style=None,
+                        d_check_box=None, depth_mip_n=2):
+
+
     """
     Apply the selected image processing effects.
 
@@ -134,6 +153,10 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
     if image_filepath:
         image = Image.open(image_filepath)
         output_image = image.copy()
+
+    if list_of_effects[0] in checkbox_values:
+        # Convert output to grayscale
+        output_image = output_image.convert("L")
 
     if list_of_effects[1] in checkbox_values:  # if text-based is selected
         if not image and list_of_text_effects[1] not in text_checkbox_values and list_of_text_effects[2] not in text_checkbox_values:
@@ -372,7 +395,6 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
             # If either the content or the style image is missing, do not apply style transfer
             return None
 
-
     if list_of_effects[4] in checkbox_values:
         # Implement style mixing
         # Define the channel-wise mean and standard deviation used for VGG training
@@ -426,23 +448,24 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None, text_
             # If either the input image or the style image is missing, return None
             return None
 
+    if list_of_effects[6] in checkbox_values and input_style:
+        if depth_style_transfer == d_check_box:
+            output_image = depth_style.style_Dept(output_image, input_style)
+        if depth_multi_plane == d_check_box:
+            output_image, _ = depth_style.style_MIP(output_image, input_style, depth_mip_n)
+
+    print(checkbox_values, d_check_box)
+
     if not output_image:
         return None
 
-    # Apply grayscale effect
-    if list_of_effects[0] in checkbox_values:
-        output_image = output_image.convert("L")
-
-        
     return output_image
 
-def apply_video_process(video_filepath, checkbox_values, slowmo_slider_input=None, interpolation_slider_input=None,
-                        input_style=None, text_checkbox_values=None, text_box=None,
-                        text_location_box=None, text_style_masking_box=None, text_masked_transfer_edge_smoothing=None,
-                        text_emoji_blur_strength=None, text_emoji_step_size=None, text_masked_style_strength=None,
-                        p_size_slider=0.4, p_checkbox=list, p_colour_dropbox=0,
-                        p_colour_interpolate=False, p_edge_slider=50, p_select_im=False, p_in=None, p_in_slid=10,
-                        style_image_weight=None, style_image1=None, style_image2=None, color_palette_style=None):
+def apply_video_process(video_filepath, checkbox_values, slowmo_slider_input=None, interpolation_slider_input=None, input_style=None,
+                        text_checkbox_values=None, text_box=None, text_location_box=None, text_style_masking_box=None, text_masked_transfer_edge_smoothing=None, text_emoji_blur_strength=None, text_emoji_step_size=None, text_masked_style_strength=None,
+                        p_size_slider=0.4, p_checkbox=list, p_colour_dropbox=0, p_colour_interpolate=False, p_edge_slider=50, p_select_im=False, p_in=None, p_in_slid=10,
+                        style_image_weight=None, style_image1=None, style_image2=None, color_palette_style=None,
+                        d_check_box=None, depth_mip_n=2):
     """
     Apply the selected image processing effects on a video. Save the video in a temporary directory.
 
@@ -491,13 +514,10 @@ def apply_video_process(video_filepath, checkbox_values, slowmo_slider_input=Non
 
             # Apply image processing to each frame
             processed_frame = apply_image_process(frame_filename, checkbox_values, input_style,
-                                                  text_checkbox_values, text_box, text_location_box,
-                                                  text_style_masking_box, text_masked_transfer_edge_smoothing,
-                                                  text_emoji_blur_strength, text_emoji_step_size,
-                                                  text_masked_style_strength, p_size_slider, p_checkbox,
-                                                  p_colour_dropbox,
-                                                  p_colour_interpolate, p_edge_slider, p_select_im, p_in, p_in_slid,
-                                                  style_image_weight, style_image1, style_image2, color_palette_style)
+                                                  text_checkbox_values, text_box, text_location_box, text_style_masking_box, text_masked_transfer_edge_smoothing, text_emoji_blur_strength, text_emoji_step_size, text_masked_style_strength, p_size_slider, p_checkbox,
+                                                  p_colour_dropbox, p_colour_interpolate, p_edge_slider, p_select_im, p_in, p_in_slid,
+                                                  style_image_weight, style_image1, style_image2, color_palette_style,
+                                                  d_check_box, depth_mip_n)
 
             # Convert PIL image to numpy array BGR format for video saving later
             if processed_frame.mode == 'RGB':
@@ -565,6 +585,11 @@ def apply_video_process(video_filepath, checkbox_values, slowmo_slider_input=Non
     else:  # if no frames returned, return empty video filepath
         return None
 
+
+
+# ======================
+# 3. UI CONFIGURATION
+# ======================
 
 css = """
 #img-display-container {
@@ -661,6 +686,13 @@ with gr.Blocks(css=css) as demo:
     with gr.Row(visible=False) as COLOR_PALETTE_ROW:
         color_palette_style = gr.Image(label="Input Color Palette", type="filepath", visible=False)
 
+    with gr.Row(visible=False) as DEPTH_ROW:
+        d_checkbox = gr.Radio(choices=list_of_depth_effects, label="Choose your depth effects", visible=False, )
+
+    with gr.Row(visible=False) as DEPTH_MIP_ROW:
+        depth_mip_n = gr.Slider(2, 10, value=2, step=1, visible=False, label="Number of Planes")
+        d_out = gr.Gallery(label="Output Image", type="pil", visible=False, columns=[3], rows=[1], object_fit="contain", height="auto")
+
     # Start process row for images
     with gr.Row() as ADMIN_ROW:
         start_button = gr.Button("Start Processing Image")
@@ -670,6 +702,10 @@ with gr.Blocks(css=css) as demo:
         video_start_button = gr.Button("Start Processing Video")
 
 
+# ======================
+# 4. VISIBILITY HANDLERS
+# ======================
+
     def update_style_visibility(checkbox_values):
         """
         Update the visibility of components based on selected effects.
@@ -678,27 +714,28 @@ with gr.Blocks(css=css) as demo:
         component_mapping = [
             (style, gr.Row),
             (style, gr.Image),
-            (text, gr.CheckboxGroup),
-            (text, gr.Row),
-            (text, gr.Row),
-            (pixel, gr.Row),
-            (pixel, gr.Row),
-            (pixel, gr.Row),
-            (pixel, gr.Row),
-            (pixel, gr.Slider),
-            (pixel, gr.CheckboxGroup),
-            (mixed_style, gr.Row),
-            (mixed_style, gr.Number),
-            (mixed_style, gr.Image),
-            (mixed_style, gr.Image),
-            (mixed_style, gr.Row),
-            (mixed_style, gr.Checkbox),
-            (color_palette, gr.Row),
-            (color_palette, gr.Image),
+            ([text], gr.CheckboxGroup),
+            ([text], gr.Row),
+            ([text], gr.Row),
+            ([pixel], gr.Row),
+            ([pixel], gr.Row),
+            ([pixel], gr.Row),
+            ([pixel], gr.Row),
+            ([pixel], gr.Slider),
+            ([pixel], gr.CheckboxGroup),
+            ([mixed_style], gr.Row),
+            ([mixed_style], gr.Number),
+            ([mixed_style], gr.Image),
+            ([mixed_style], gr.Image),
+            ([mixed_style], gr.Row),
+            ([mixed_style], gr.Checkbox),
+            ([color_palette], gr.Row),
+            ([color_palette], gr.Image),
+            ([depth], gr.Row),
+            ([depth], gr.Radio),
         ]
-
         re_set = [
-            component_class(visible=(condition_list in checkbox_values))
+            component_class(visible=(any(elem in checkbox_values for elem in condition_list)))
             for condition_list, component_class in component_mapping
         ]
         return re_set
@@ -709,7 +746,7 @@ with gr.Blocks(css=css) as demo:
         fn=update_style_visibility,
         inputs=checkbox_input,
         outputs=[THIS_ROW, input_style, text_specific_style_checkbox, TEXT_ROW, TEXT_OPTIONS_ROW, PIXEL_ART, PIXEL_ART_OPTIONS, PIXEL_ART_COLOUR, PIXEL_ART_EDGE, p_size_slider,
-                 p_checkbox, STYLE_MIXING_ROW, style_image_weight, style_image1, style_image2, STYLE_MIXING_CHANNEL_ATT, channel_att, COLOR_PALETTE_ROW, color_palette_style]
+                 p_checkbox, STYLE_MIXING_ROW, style_image_weight, style_image1, style_image2, STYLE_MIXING_CHANNEL_ATT, channel_att, COLOR_PALETTE_ROW, color_palette_style, DEPTH_ROW, d_checkbox],
     )
 
 
@@ -836,8 +873,45 @@ with gr.Blocks(css=css) as demo:
         outputs=p_out,
     )
 
+
+    def update_depth_visibility(d_checkbox):
+        """
+        Update the visibility of components based on selected effects.
+        """
+        component_mapping = [
+            (depth_multi_plane, gr.Row),
+            (depth_multi_plane, gr.Slider),
+            (depth_multi_plane, gr.Gallery),
+        ]
+        re_set = [
+            component_class(visible=(condition_list in d_checkbox))
+            for condition_list, component_class in component_mapping
+        ]
+
+        return re_set
+
+    d_checkbox.change(
+        fn=update_depth_visibility,
+        inputs=d_checkbox,
+        outputs=[DEPTH_MIP_ROW, depth_mip_n, d_out],
+    )
+
+    def update_d_out(depth_mip_n, image_input):
+        if image_input:
+            return depth_style.depth_split(Image.open(image_input), depth_mip_n)
+        else:
+            return None
+
+    depth_mip_n.change(
+        fn=update_d_out,
+        inputs=[depth_mip_n, image_input],
+        outputs=[d_out]
+    )
+
+
     # Output Row: Display processed image
     output_image = gr.Image(label="Output Image", type="pil")
+    stylized_images = gr.Gallery(label="Stylized Images", type="pil", visible=False)
     start_button.click(
         fn=apply_image_process,
         inputs=[image_input, checkbox_input, input_style, text_specific_style_checkbox,
@@ -845,7 +919,7 @@ with gr.Blocks(css=css) as demo:
                 text_masked_transfer_edge_smoothing, text_emoji_blur_strength, text_emoji_step_size,
                 text_masked_style_strength, p_size_slider, p_checkbox, p_colour_dropbox, p_colour_interpolate,
                 p_edge_slider, p_select_im, p_in, p_in_slid, style_image_weight, style_image1, style_image2,
-                color_palette_style],
+                color_palette_style, d_checkbox, depth_mip_n],
         outputs=output_image
     )
 
@@ -858,7 +932,7 @@ with gr.Blocks(css=css) as demo:
                 style_masking_text_box, text_masked_transfer_edge_smoothing, text_emoji_blur_strength,
                 text_emoji_step_size, text_masked_style_strength, p_size_slider, p_checkbox, p_colour_dropbox,
                 p_colour_interpolate, p_edge_slider, p_select_im, p_in, p_in_slid, style_image_weight, style_image1,
-                style_image2, color_palette_style],
+                style_image2, color_palette_style, d_checkbox, depth_mip_n],
         outputs=output_video
     )
 
