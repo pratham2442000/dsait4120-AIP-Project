@@ -653,7 +653,7 @@ with gr.Blocks(css=css) as demo:
         p_checkbox = gr.CheckboxGroup(choices=list_pixel_art_effects, label="Pixel Art Effects", visible=False)
 
     with gr.Row(visible=False) as PIXEL_ART_OPTIONS:
-        p_colour_dropbox = gr.Dropdown(choices=[i for i, _ in enumerate(colour_palette_list)], value=None,
+        p_colour_dropbox = gr.Dropdown(choices=[i for i, _ in enumerate(colour_palette_list)], value=0,
                                        label="Colour Palette", visible=False)
         p_select_im = gr.Checkbox(label="Input Image", info="Select a image to extract colour from", visible=False,
                                   value=False)
@@ -687,7 +687,7 @@ with gr.Blocks(css=css) as demo:
         color_palette_style = gr.Image(label="Input Color Palette", type="filepath", visible=False)
 
     with gr.Row(visible=False) as DEPTH_ROW:
-        d_checkbox = gr.Radio(choices=list_of_depth_effects, label="Choose your depth effects", visible=False, )
+        d_checkbox = gr.Radio(choices=list_of_depth_effects, value=depth_style_transfer, label="Choose your depth effects", visible=False)
 
     with gr.Row(visible=False) as DEPTH_MIP_ROW:
         depth_mip_n = gr.Slider(2, 10, value=2, step=1, visible=False, label="Number of Planes")
