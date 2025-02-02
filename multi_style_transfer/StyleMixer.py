@@ -25,8 +25,8 @@ class StyleMixer():
     def mix(self):
         # Mix all given styles into a single feature matrix
         # Result size: [1, C, H, W]
-        midpoint_shape = tuple(
-            np.array(self.style_feat_list[0].shape[2:]) + np.array(self.style_feat_list[1].shape[2:]) // 2)
+        midpoint_shape = tuple(int(x) for x in np.array(self.style_feat_list[0].shape[2:]) +
+                               np.array(self.style_feat_list[1].shape[2:]) // 2)
 
         self.style_feat_list[0] = F.interpolate(self.style_feat_list[0], size=midpoint_shape, mode='bilinear', align_corners=True)
         self.style_feat_list[1] = F.interpolate(self.style_feat_list[1], size=midpoint_shape, mode='bilinear', align_corners=True)
