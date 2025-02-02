@@ -386,7 +386,81 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None,
         channel_attention = False  # whether to apply channel attention when computing the content loss
 
         if output_image and input_style:
-            output_image = run_multi_style_transfer(vgg_mean, vgg_std, output_image,
+            if list_of_effects[1] in checkbox_values: # user has selected text-based as well as style transfer
+                if list_of_text_effects[1] in text_checkbox_values and list_of_text_effects[0] not in text_checkbox_values and list_of_text_effects[2] not in text_checkbox_values:
+                    # Want to do text based masking without texture or transfer
+                    content_mask_prompt = text_location_box
+                    edge_smoothing = text_masked_transfer_edge_smoothing if text_masked_transfer_edge_smoothing else 5
+                    if not content_mask_prompt:
+                        # Ensure prompts are complete
+                        return None
+                    
+                    # Get mask
+                    mask = mask_extractor.perform_mask_extraction(image_filepath, content_mask_prompt)
+                    # Get overall transfer image from ORIGINAL image
+                    style_image = run_multi_style_transfer(vgg_mean, vgg_std, image,
+                                                    num_steps=num_steps, random_init=random_init, w_style=w_style,
+                                                    w_content=w_content, w_tv=w_tv, w_edge=w_edge,
+                                                    channel_attention=channel_attention, style_img1=input_style,
+                                                    device=device)
+                    # Merge original image with pixel art image
+                    output_image = segmentation_style_transfer(image, style_image, mask, edge_smoothing=edge_smoothing)
+                elif list_of_text_effects[2] in text_checkbox_values and list_of_text_effects[0] not in text_checkbox_values and list_of_text_effects[1] not in text_checkbox_values:
+                    # Want to do text based texture masking without location
+                    style_mask_prompt = text_style_masking_box
+                    blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 95
+                    step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0.5
+                    style_strength = text_masked_style_strength if text_masked_style_strength else 1.5
+                    if not style_mask_prompt:
+                        # Ensure prompts are complete
+                        return None
+
+                    # Get overall transfer image from ORIGINAL image
+                    style_image = run_multi_style_transfer(vgg_mean, vgg_std, image,
+                                                    num_steps=num_steps, random_init=random_init, w_style=w_style,
+                                                    w_content=w_content, w_tv=w_tv, w_edge=w_edge,
+                                                    channel_attention=channel_attention, style_img1=input_style,
+                                                    device=device)
+                    # Get texture mask
+                    emoji_mask = emoji_mask_extractor.perform_emoji_mask_extraction(style_mask_prompt)
+                    mask = np.ones_like(style_image)[:, :, 0]
+                    output_image = emoji_segmentation_style_transfer(image, style_image, mask, emoji_mask,
+                                                                    blur_strength=blur_strength,
+                                                                    step_size_multiplier=step_size_multiplier,
+                                                                    style_strength=style_strength)
+                elif list_of_text_effects[2] in text_checkbox_values and list_of_text_effects[1] in text_checkbox_values and list_of_text_effects[0] not in text_checkbox_values:
+                    # Want to do text based location masking with texture!
+                    content_mask_prompt = text_location_box
+                    style_mask_prompt = text_style_masking_box
+                    blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 95
+                    step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0.5
+                    style_strength = text_masked_style_strength if text_masked_style_strength else 1.5
+                    if not content_mask_prompt or not style_mask_prompt:
+                        # Ensure prompts are complete
+                        return None
+                    
+                    # Get overall transfer image from ORIGINAL image
+                    style_image = run_multi_style_transfer(vgg_mean, vgg_std, image,
+                                                    num_steps=num_steps, random_init=random_init, w_style=w_style,
+                                                    w_content=w_content, w_tv=w_tv, w_edge=w_edge,
+                                                    channel_attention=channel_attention, style_img1=input_style,
+                                                    device=device)
+
+                    mask = mask_extractor.perform_mask_extraction(image_filepath, content_mask_prompt)
+                    emoji_mask = emoji_mask_extractor.perform_emoji_mask_extraction(style_mask_prompt)
+                    output_image = emoji_segmentation_style_transfer(image, style_image, mask, emoji_mask,
+                                                                    blur_strength=blur_strength,
+                                                                    step_size_multiplier=step_size_multiplier,
+                                                                    style_strength=style_strength)
+                else:
+                    # Text transfer was done on the image, simply do style transfer on the completed text image!
+                    output_image = run_multi_style_transfer(vgg_mean, vgg_std, output_image,
+                                                    num_steps=num_steps, random_init=random_init, w_style=w_style,
+                                                    w_content=w_content, w_tv=w_tv, w_edge=w_edge,
+                                                    channel_attention=channel_attention, style_img1=input_style,
+                                                    device=device)
+            else: # text-based was not selected, do normal style transfer on whatever image appears
+                output_image = run_multi_style_transfer(vgg_mean, vgg_std, output_image,
                                                     num_steps=num_steps, random_init=random_init, w_style=w_style,
                                                     w_content=w_content, w_tv=w_tv, w_edge=w_edge,
                                                     channel_attention=channel_attention, style_img1=input_style,
@@ -416,11 +490,87 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None,
             style2 = Image.open(style_image2)
 
             style_weight = style_img_weight
-            output_image = run_multi_style_transfer(vgg_mean, vgg_std, output_image,
+
+            if list_of_effects[1] in checkbox_values: # user has selected text-based as well as style mixing
+                if list_of_text_effects[1] in text_checkbox_values and list_of_text_effects[0] not in text_checkbox_values and list_of_text_effects[2] not in text_checkbox_values:
+                    # Want to do text based masking without texture or transfer
+                    content_mask_prompt = text_location_box
+                    edge_smoothing = text_masked_transfer_edge_smoothing if text_masked_transfer_edge_smoothing else 5
+                    if not content_mask_prompt:
+                        # Ensure prompts are complete
+                        return None
+                    
+                    # Get mask
+                    mask = mask_extractor.perform_mask_extraction(image_filepath, content_mask_prompt)
+                    # Get overall transfer image from ORIGINAL image
+                    style_image = run_multi_style_transfer(vgg_mean, vgg_std, image,
                                                     num_steps=num_steps, random_init=random_init, w_style=w_style,
                                                     w_content=w_content, w_tv=w_tv, w_edge=w_edge,
                                                     channel_attention=channel_attention, style_img1=style1, style_img2=style2,
                                                     style_img_weight=style_weight, device=device)
+                    # Merge original image with pixel art image
+                    output_image = segmentation_style_transfer(image, style_image, mask, edge_smoothing=edge_smoothing)
+                elif list_of_text_effects[2] in text_checkbox_values and list_of_text_effects[0] not in text_checkbox_values and list_of_text_effects[1] not in text_checkbox_values:
+                    # Want to do text based texture masking without location
+                    style_mask_prompt = text_style_masking_box
+                    blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 95
+                    step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0.5
+                    style_strength = text_masked_style_strength if text_masked_style_strength else 1.5
+                    if not style_mask_prompt:
+                        # Ensure prompts are complete
+                        return None
+
+                    # Get overall transfer image from ORIGINAL image
+                    style_image = run_multi_style_transfer(vgg_mean, vgg_std, image,
+                                                    num_steps=num_steps, random_init=random_init, w_style=w_style,
+                                                    w_content=w_content, w_tv=w_tv, w_edge=w_edge,
+                                                    channel_attention=channel_attention, style_img1=style1, style_img2=style2,
+                                                    style_img_weight=style_weight, device=device)
+                    # Get texture mask
+                    emoji_mask = emoji_mask_extractor.perform_emoji_mask_extraction(style_mask_prompt)
+                    mask = np.ones_like(style_image)[:, :, 0]
+                    output_image = emoji_segmentation_style_transfer(image, style_image, mask, emoji_mask,
+                                                                    blur_strength=blur_strength,
+                                                                    step_size_multiplier=step_size_multiplier,
+                                                                    style_strength=style_strength)
+                elif list_of_text_effects[2] in text_checkbox_values and list_of_text_effects[1] in text_checkbox_values and list_of_text_effects[0] not in text_checkbox_values:
+                    # Want to do text based location masking with texture!
+                    content_mask_prompt = text_location_box
+                    style_mask_prompt = text_style_masking_box
+                    blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 95
+                    step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0.5
+                    style_strength = text_masked_style_strength if text_masked_style_strength else 1.5
+                    if not content_mask_prompt or not style_mask_prompt:
+                        # Ensure prompts are complete
+                        return None
+                    
+                    # Get overall transfer image from ORIGINAL image
+                    style_image = run_multi_style_transfer(vgg_mean, vgg_std, image,
+                                                    num_steps=num_steps, random_init=random_init, w_style=w_style,
+                                                    w_content=w_content, w_tv=w_tv, w_edge=w_edge,
+                                                    channel_attention=channel_attention, style_img1=style1, style_img2=style2,
+                                                    style_img_weight=style_weight, device=device)
+
+                    mask = mask_extractor.perform_mask_extraction(image_filepath, content_mask_prompt)
+                    emoji_mask = emoji_mask_extractor.perform_emoji_mask_extraction(style_mask_prompt)
+                    output_image = emoji_segmentation_style_transfer(image, style_image, mask, emoji_mask,
+                                                                    blur_strength=blur_strength,
+                                                                    step_size_multiplier=step_size_multiplier,
+                                                                    style_strength=style_strength)
+                else:
+                    # Text transfer was done on the image, simply do style mixing on the completed text image!
+                    output_image = run_multi_style_transfer(vgg_mean, vgg_std, output_image,
+                                                    num_steps=num_steps, random_init=random_init, w_style=w_style,
+                                                    w_content=w_content, w_tv=w_tv, w_edge=w_edge,
+                                                    channel_attention=channel_attention, style_img1=style1, style_img2=style2,
+                                                    style_img_weight=style_weight, device=device)
+            else: # text-based was not selected, do normal style transfer on whatever image appears
+                output_image = run_multi_style_transfer(vgg_mean, vgg_std, output_image,
+                                                    num_steps=num_steps, random_init=random_init, w_style=w_style,
+                                                    w_content=w_content, w_tv=w_tv, w_edge=w_edge,
+                                                    channel_attention=channel_attention, style_img1=style1, style_img2=style2,
+                                                    style_img_weight=style_weight, device=device)
+            
         else:
             # Default to single-style transfer with the one input style
             if style_image1 and style_img_weight:
@@ -443,18 +593,146 @@ def apply_image_process(image_filepath, checkbox_values, input_style=None,
         # Implement color palette transfer
         color_palette_transfer = ColorPaletteTransfer()
         if output_image and color_palette_style:
-            output_image = color_palette_transfer.color_transfer_pipeline(output_image, color_palette_style)
+            if list_of_effects[1] in checkbox_values: # user has selected text-based as well as color palette
+                if list_of_text_effects[1] in text_checkbox_values and list_of_text_effects[0] not in text_checkbox_values and list_of_text_effects[2] not in text_checkbox_values:
+                    # Want to do text based masking without texture or transfer
+                    content_mask_prompt = text_location_box
+                    edge_smoothing = text_masked_transfer_edge_smoothing if text_masked_transfer_edge_smoothing else 5
+                    if not content_mask_prompt:
+                        # Ensure prompts are complete
+                        return None
+                    
+                    # Get mask
+                    mask = mask_extractor.perform_mask_extraction(image_filepath, content_mask_prompt)
+                    # Get overall transfer image from ORIGINAL image
+                    palette_image = color_palette_transfer.color_transfer_pipeline(image, color_palette_style)
+                    # Merge original image with pixel art image
+                    output_image = segmentation_style_transfer(image, palette_image, mask, edge_smoothing=edge_smoothing)
+                elif list_of_text_effects[2] in text_checkbox_values and list_of_text_effects[0] not in text_checkbox_values and list_of_text_effects[1] not in text_checkbox_values:
+                    # Want to do text based texture masking without location
+                    style_mask_prompt = text_style_masking_box
+                    blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 95
+                    step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0.5
+                    style_strength = text_masked_style_strength if text_masked_style_strength else 1.5
+                    if not style_mask_prompt:
+                        # Ensure prompts are complete
+                        return None
+
+                    # Get overall transfer image from ORIGINAL image
+                    palette_image = color_palette_transfer.color_transfer_pipeline(image, color_palette_style)
+
+                    # Get texture mask
+                    emoji_mask = emoji_mask_extractor.perform_emoji_mask_extraction(style_mask_prompt)
+                    mask = np.ones_like(style_image)[:, :, 0]
+                    output_image = emoji_segmentation_style_transfer(image, palette_image, mask, emoji_mask,
+                                                                    blur_strength=blur_strength,
+                                                                    step_size_multiplier=step_size_multiplier,
+                                                                    style_strength=style_strength)
+                elif list_of_text_effects[2] in text_checkbox_values and list_of_text_effects[1] in text_checkbox_values and list_of_text_effects[0] not in text_checkbox_values:
+                    # Want to do text based location masking with texture!
+                    content_mask_prompt = text_location_box
+                    style_mask_prompt = text_style_masking_box
+                    blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 95
+                    step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0.5
+                    style_strength = text_masked_style_strength if text_masked_style_strength else 1.5
+                    if not content_mask_prompt or not style_mask_prompt:
+                        # Ensure prompts are complete
+                        return None
+                    
+                    # Get overall transfer image from ORIGINAL image
+                    palette_image = color_palette_transfer.color_transfer_pipeline(image, color_palette_style)
+
+                    mask = mask_extractor.perform_mask_extraction(image_filepath, content_mask_prompt)
+                    emoji_mask = emoji_mask_extractor.perform_emoji_mask_extraction(style_mask_prompt)
+                    output_image = emoji_segmentation_style_transfer(image, palette_image, mask, emoji_mask,
+                                                                    blur_strength=blur_strength,
+                                                                    step_size_multiplier=step_size_multiplier,
+                                                                    style_strength=style_strength)
+                else:
+                    # Text transfer was done on the image, simply do palette transfer on the completed text image!
+                    output_image = color_palette_transfer.color_transfer_pipeline(output_image, color_palette_style)
+            else: # text-based was not selected, do normal palette transfer on whatever image appears
+                output_image = color_palette_transfer.color_transfer_pipeline(output_image, color_palette_style)
         else:
             # If either the input image or the style image is missing, return None
             return None
 
     if list_of_effects[6] in checkbox_values and input_style:
-        if depth_style_transfer == d_check_box:
-            output_image = depth_style.style_Dept(output_image, input_style)
-        if depth_multi_plane == d_check_box:
-            output_image, _ = depth_style.style_MIP(output_image, input_style, depth_mip_n)
+        if list_of_effects[1] in checkbox_values: # user has selected text-based as well as depth style transfer
+            if list_of_text_effects[1] in text_checkbox_values and list_of_text_effects[0] not in text_checkbox_values and list_of_text_effects[2] not in text_checkbox_values:
+                # Want to do text based masking without texture or transfer
+                content_mask_prompt = text_location_box
+                edge_smoothing = text_masked_transfer_edge_smoothing if text_masked_transfer_edge_smoothing else 5
+                if not content_mask_prompt:
+                    # Ensure prompts are complete
+                    return None
+                
+                # Get mask
+                mask = mask_extractor.perform_mask_extraction(image_filepath, content_mask_prompt)
+                # Get overall transfer image from ORIGINAL image
+                if depth_style_transfer == d_check_box:
+                    depth_image = depth_style.style_Dept(image, input_style)
+                if depth_multi_plane == d_check_box:
+                    depth_image, _ = depth_style.style_MIP(image, input_style, depth_mip_n)
+                # Merge original image with pixel art image
+                output_image = segmentation_style_transfer(image, depth_image, mask, edge_smoothing=edge_smoothing)
+            elif list_of_text_effects[2] in text_checkbox_values and list_of_text_effects[0] not in text_checkbox_values and list_of_text_effects[1] not in text_checkbox_values:
+                # Want to do text based texture masking without location
+                style_mask_prompt = text_style_masking_box
+                blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 95
+                step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0.5
+                style_strength = text_masked_style_strength if text_masked_style_strength else 1.5
+                if not style_mask_prompt:
+                    # Ensure prompts are complete
+                    return None
 
-    print(checkbox_values, d_check_box)
+                # Get overall transfer image from ORIGINAL image
+                if depth_style_transfer == d_check_box:
+                    depth_image = depth_style.style_Dept(image, input_style)
+                if depth_multi_plane == d_check_box:
+                    depth_image, _ = depth_style.style_MIP(image, input_style, depth_mip_n)
+
+                # Get texture mask
+                emoji_mask = emoji_mask_extractor.perform_emoji_mask_extraction(style_mask_prompt)
+                mask = np.ones_like(style_image)[:, :, 0]
+                output_image = emoji_segmentation_style_transfer(image, depth_image, mask, emoji_mask,
+                                                                blur_strength=blur_strength,
+                                                                step_size_multiplier=step_size_multiplier,
+                                                                style_strength=style_strength)
+            elif list_of_text_effects[2] in text_checkbox_values and list_of_text_effects[1] in text_checkbox_values and list_of_text_effects[0] not in text_checkbox_values:
+                # Want to do text based location masking with texture!
+                content_mask_prompt = text_location_box
+                style_mask_prompt = text_style_masking_box
+                blur_strength = text_emoji_blur_strength if text_emoji_blur_strength else 95
+                step_size_multiplier = text_emoji_step_size if text_emoji_step_size else 0.5
+                style_strength = text_masked_style_strength if text_masked_style_strength else 1.5
+                if not content_mask_prompt or not style_mask_prompt:
+                    # Ensure prompts are complete
+                    return None
+                
+                # Get overall transfer image from ORIGINAL image
+                if depth_style_transfer == d_check_box:
+                    depth_image = depth_style.style_Dept(image, input_style)
+                if depth_multi_plane == d_check_box:
+                    depth_image, _ = depth_style.style_MIP(image, input_style, depth_mip_n)
+
+                mask = mask_extractor.perform_mask_extraction(image_filepath, content_mask_prompt)
+                emoji_mask = emoji_mask_extractor.perform_emoji_mask_extraction(style_mask_prompt)
+                output_image = emoji_segmentation_style_transfer(image, depth_image, mask, emoji_mask,
+                                                                blur_strength=blur_strength,
+                                                                step_size_multiplier=step_size_multiplier,
+                                                                style_strength=style_strength)
+            else:
+                # Text transfer was done on the image, simply do palette transfer on the completed text image!
+                if depth_style_transfer == d_check_box:
+                    output_image = depth_style.style_Dept(output_image, input_style)
+                if depth_multi_plane == d_check_box:
+                    output_image, _ = depth_style.style_MIP(output_image, input_style, depth_mip_n)
+        else: # text-based was not selected, do normal depth style transfer on whatever image appears
+            if depth_style_transfer == d_check_box:
+                output_image = depth_style.style_Dept(output_image, input_style)
+            if depth_multi_plane == d_check_box:
+                output_image, _ = depth_style.style_MIP(output_image, input_style, depth_mip_n)
 
     if not output_image:
         return None
@@ -732,6 +1010,7 @@ with gr.Blocks(css=css) as demo:
             ([color_palette], gr.Row),
             ([color_palette], gr.Image),
             ([depth], gr.Row),
+            ([depth], gr.Row),
             ([depth], gr.Radio),
         ]
         re_set = [
@@ -746,7 +1025,7 @@ with gr.Blocks(css=css) as demo:
         fn=update_style_visibility,
         inputs=checkbox_input,
         outputs=[THIS_ROW, input_style, text_specific_style_checkbox, TEXT_ROW, TEXT_OPTIONS_ROW, PIXEL_ART, PIXEL_ART_OPTIONS, PIXEL_ART_COLOUR, PIXEL_ART_EDGE, p_size_slider,
-                 p_checkbox, STYLE_MIXING_ROW, style_image_weight, style_image1, style_image2, STYLE_MIXING_CHANNEL_ATT, channel_att, COLOR_PALETTE_ROW, color_palette_style, DEPTH_ROW, d_checkbox],
+                 p_checkbox, STYLE_MIXING_ROW, style_image_weight, style_image1, style_image2, STYLE_MIXING_CHANNEL_ATT, channel_att, COLOR_PALETTE_ROW, color_palette_style, DEPTH_ROW, DEPTH_MIP_ROW, d_checkbox],
     )
 
 
