@@ -174,3 +174,7 @@ cython_debug/
 .pypirc
 
 output/
+
+*/*.png
+text/Noto_Color_Emoji/*
+data/*
